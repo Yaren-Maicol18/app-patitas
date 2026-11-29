@@ -585,6 +585,25 @@ body.patitas-booting .startup-screen{display:flex}
  .adoption-chat-modal > .pet-chat-reference-card{grid-template-columns:34px minmax(0,1fr)}
 }
 
+
+/* PATITAS: administrador fotográfico sin editar otros datos */
+.photo-manager-modal{width:min(750px,100%);max-height:min(88dvh,830px);overflow-y:auto}
+.photo-manager-intro{font-size:13px;line-height:1.5;margin:8px 0 15px}
+.photo-manager-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:13px 0 18px}
+.photo-manager-item{border:1px solid #efdbc7;border-radius:14px;padding:9px;background:#fffdf9;min-width:0}
+.photo-manager-image{height:135px;border-radius:10px;background:#fff0df;display:flex;align-items:center;justify-content:center;overflow:hidden;text-align:center}
+.photo-manager-image img{height:100%;width:100%;object-fit:contain}
+.photo-manager-indicator{display:block;margin:7px 0;font-weight:800;font-size:12px;color:#7a501e}
+.photo-manager-actions{display:flex;flex-wrap:wrap;gap:6px}.photo-manager-actions .btn{flex:1;white-space:normal}
+.photo-manager-add{border:1px dashed #dea879;border-radius:14px;padding:13px;display:grid;gap:9px}
+.photo-manager-add label{font-size:13px;font-weight:800}
+.photo-manager-add input{max-width:100%;font-size:13px}
+.photo-manager-add small{font-size:12px;color:#667782}
+.photo-manager-add .btn{justify-self:start}
+.photo-manager-status{min-height:19px;color:#257355;font-size:13px;font-weight:700;margin:10px 0 3px}
+.photo-manager-status.is-error{color:#ae2d22}
+.photo-manager-empty{grid-column:1/-1;text-align:center;color:#6b7880;background:#fff8f0;padding:26px 12px;border-radius:12px}
+@media(max-width:520px){.photo-manager-modal{max-height:92dvh}.photo-manager-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.photo-manager-image{height:115px}.photo-manager-actions .btn{font-size:11px;padding:8px 5px}}
 </style>
 </head>
 <body class="patitas-booting">
@@ -1728,7 +1747,7 @@ function tarjetaAdopcion(p){
   :prioridad===2?`<p class="adoption-priority-note pending">📩 ${info.pendientes} solicitud${info.pendientes===1?'':'es'} pendiente${info.pendientes===1?'':'s'}</p>`
   :prioridad===1?'<p class="adoption-priority-note active">🤝 Adopción en proceso</p>':'';
  const clasePrioridad=prioridad===3?' adoption-priority-unread':prioridad===2?' adoption-priority-pending':'';
- return `<article class="adoption-card${clasePrioridad}">${vistaGaleriaAdopcion(p)}<div class="adoption-card-body"><span class="adoption-status${estClase}">${escapeHtml(estado)}</span>${nota}<h3>${escapeHtml(p.name)}</h3><p><strong>Especie:</strong> ${escapeHtml(p.species)}${p.breed?' · '+escapeHtml(p.breed):''}<br><strong>Edad:</strong> ${p.age===null?'No indicada':escapeHtml(p.age)+' años'}<br><strong>Lugar:</strong> ${escapeHtml(p.location)}</p>${p.description?'<p>'+escapeHtml(p.description)+'</p>':''}<div class="adoption-actions">${propia?`<button class="btn light small" onclick="abrirPublicacionAdopcion('${escapeAttr(p.id)}')">Editar</button><button class="btn light small" onclick="navigate('Solicitudes')">Ver solicitudes</button>${p.status==='en_proceso'?`<button type="button" class="btn small" onclick="finalizarAdopcionPatitas('${escapeAttr(p.id)}')">✅ Finalizar adopción</button>`:''}<button class="btn small adoption-delete-btn" onclick="eliminarPublicacionAdopcion('${escapeAttr(p.id)}')">🗑️ Eliminar publicación</button>`:p.status==='disponible'?`<button class="btn small" onclick="abrirSolicitudAdopcion('${escapeAttr(p.id)}')">❤️ Solicitar adopción</button>`:''}</div></div></article>`;
+ return `<article class="adoption-card${clasePrioridad}">${vistaGaleriaAdopcion(p)}<div class="adoption-card-body"><span class="adoption-status${estClase}">${escapeHtml(estado)}</span>${nota}<h3>${escapeHtml(p.name)}</h3><p><strong>Especie:</strong> ${escapeHtml(p.species)}${p.breed?' · '+escapeHtml(p.breed):''}<br><strong>Edad:</strong> ${p.age===null?'No indicada':escapeHtml(p.age)+' años'}<br><strong>Lugar:</strong> ${escapeHtml(p.location)}</p>${p.description?'<p>'+escapeHtml(p.description)+'</p>':''}<div class="adoption-actions">${propia?`<button class="btn light small" onclick="abrirGaleriaPatitas('adopcion','${escapeAttr(p.id)}')">📷 Gestionar fotos</button><button class="btn light small" onclick="abrirPublicacionAdopcion('${escapeAttr(p.id)}')">Editar</button><button class="btn light small" onclick="navigate('Solicitudes')">Ver solicitudes</button>${p.status==='en_proceso'?`<button type="button" class="btn small" onclick="finalizarAdopcionPatitas('${escapeAttr(p.id)}')">✅ Finalizar adopción</button>`:''}<button class="btn small adoption-delete-btn" onclick="eliminarPublicacionAdopcion('${escapeAttr(p.id)}')">🗑️ Eliminar publicación</button>`:p.status==='disponible'?`<button class="btn small" onclick="abrirSolicitudAdopcion('${escapeAttr(p.id)}')">❤️ Solicitar adopción</button>`:''}</div></div></article>`;
 }
 function galeriaEditableAdopcion(p){
  const fotos=fotosDeAdopcion(p);
@@ -2478,8 +2497,9 @@ const esMiMascota = petId &&
         <p>${escapeHtml(detail)}</p>
         <span class="tag">${escapeHtml(status)}</span>
         ${esMiMascota ? `
+          <button class="btn light small" type="button" style="width:100%;margin-top:11px" onclick="abrirGaleriaPatitas('mascota','${escapeAttr(petId)}')">📷 Gestionar fotos</button>
           <button class="btn small"
-            style="width:100%;margin-top:11px"
+            style="width:100%;margin-top:8px"
             onclick="editarMascota('${escapeAttr(petId)}')">
             ✏️ Editar mascota
           </button>
@@ -2697,7 +2717,7 @@ async function saveNew(e,isPet) {
 }
 function closeModal(){detenerChatAdopcion();document.getElementById('modalRoot').innerHTML=''}
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&document.getElementById('modalRoot').children.length){closeModal();}
+ if(e.key==='Escape'&&document.getElementById('modalRoot').children.length&&!galeriaPatitasOcupada){closeModal();}
 });
 function filterPets() {
   const q = (document.getElementById('petSearch')?.value || '')
@@ -3006,7 +3026,7 @@ async function cargarAvisos() {
   if(activePage !== 'perdidas') return;
   const idConsultado=usuarioId, versionConsultada=versionSesionPatitas;
   const {data,error} = await supabaseClient.from('lost_pets')
-    .select('*,lost_pet_photos(image_path,created_at)')
+    .select('*,lost_pet_photos(id,image_path,created_at)')
     .order('created_at',{ascending:false});
   if(activePage !== 'perdidas' || idConsultado!==usuarioId || versionConsultada!==versionSesionPatitas)return;
   errorAvisos = error ? error.message : '';
@@ -3043,8 +3063,8 @@ function avisoTarjeta(a) {
       <p><strong>Fecha:</strong> ${escapeHtml(a.event_date || '')}</p>
       ${a.color?`<p><strong>Color:</strong> ${escapeHtml(a.color)}</p>`:''}
       ${a.description?`<p>${escapeHtml(a.description)}</p>`:''}
-      ${propia && a.status==='activo'?`<button class="btn small" onclick="resolverAviso('${escapeAttr(a.id)}')">✓ Marcar como encontrada</button>
-        <button class="btn small light" onclick="adjuntarFotoAviso('${escapeAttr(a.id)}')">📷 Adjuntar foto</button>`:''}
+      ${propia && a.status==='activo'?`<button class="btn small" onclick="resolverAviso('${escapeAttr(a.id)}')">✓ Marcar como encontrada</button>`:''}
+      ${propia?`<button type="button" class="btn small light" onclick="abrirGaleriaPatitas('perdida','${escapeAttr(a.id)}')">📷 Gestionar fotos</button>`:''}
       ${!propia && a.status==='activo' && a.report_type==='perdida'?`<button type="button" class="btn small" style="margin-top:10px" onclick="contactarDueno('${escapeAttr(a.id)}')">💬 Contactar al dueño</button>`:''}
       ${propia?`<button type="button" class="btn small" style="background:#dc3545;color:#fff;margin-top:9px" onclick="eliminarAviso('${escapeAttr(a.id)}')">🗑️ Eliminar aviso</button>`:''}
     </div>
@@ -4132,6 +4152,225 @@ function detenerCatalogoTiempoReal(){
   }
   catalogoPatitas=[];
 }
+// ===== PATITAS: GALERÍAS DE FOTOGRAFÍAS POR PUBLICACIÓN =====
+// La autorización real se verifica nuevamente mediante RLS y las reglas de Storage.
+let galeriaPatitasOcupada = false;
+const galeriaPatitasTipos = {
+  mascota: {tabla:'pets',dueno:'owner_id',fotos:'pet_photos',relacion:'pet_id',bucket:'pet-photos',titulo:'Mi mascota'},
+  adopcion: {tabla:'adoption_posts',dueno:'shelter_id',fotos:'adoption_photos',relacion:'adoption_id',bucket:'pet-photos',titulo:'Mascota en adopción'},
+  perdida: {tabla:'lost_pets',dueno:'user_id',fotos:'lost_pet_photos',relacion:'lost_pet_id',bucket:'pet-photos',titulo:'Aviso de mascota'},
+  negocio: {tabla:'business_listings',dueno:'business_id',fotos:null,relacion:null,bucket:'business-photos',titulo:'Producto o servicio'}
+};
+function galeriaPatitasValidarArchivos(archivos, permiteVarios) {
+  const lista=Array.from(archivos||[]);
+  if(!lista.length)throw new Error('Selecciona una fotografía.');
+  if((!permiteVarios&&lista.length!==1)||lista.length>5)throw new Error('Puedes añadir como máximo 5 fotografías por operación.');
+  for(const f of lista){
+    if(!['image/jpeg','image/png','image/webp'].includes(f.type))throw new Error('Solo se aceptan fotografías JPG, PNG o WEBP.');
+    if(!f.size||f.size>5*1024*1024)throw new Error('Cada imagen debe pesar más de 0 bytes y como máximo 5 MB.');
+  }
+  return lista;
+}
+function galeriaPatitasRuta(tipo,id,uid,archivo){
+  const ext=archivo.type==='image/jpeg'?'jpg':archivo.type==='image/png'?'png':'webp';
+  const nombre=crypto.randomUUID()+'.'+ext;
+  if(tipo==='adopcion')return `${uid}/adopciones/${id}/${nombre}`;
+  if(tipo==='perdida')return `${uid}/avisos/${nombre}`;
+  return `${uid}/${nombre}`;
+}
+function galeriaPatitasMensaje(texto,error=false){
+  const zona=document.getElementById('galeriaPatitasEstado');
+  if(zona){zona.textContent=texto;zona.className='photo-manager-status'+(error?' is-error':'');}
+}
+function galeriaPatitasCambiarEstado(ocupada){
+  galeriaPatitasOcupada=ocupada;
+  const contenedor=document.getElementById('galeriaPatitasModal');
+  if(contenedor)contenedor.querySelectorAll('button,input[type="file"]').forEach(el=>el.disabled=ocupada);
+}
+async function galeriaPatitasPropiedad(tipo,id){
+  const conf=galeriaPatitasTipos[tipo];
+  if(!conf)throw new Error('Galería desconocida.');
+  const {data:{user},error:authError}=await supabaseClient.auth.getUser();
+  if(authError||!user||user.id!==usuarioId)throw new Error('Debes iniciar sesión nuevamente.');
+  const nombreCampo=tipo==='perdida'?'pet_name':'name';
+  const campos=tipo==='negocio'?`id,${nombreCampo},image_path`:`id,${nombreCampo}`;
+  const {data:publicacion,error}=await supabaseClient.from(conf.tabla).select(campos)
+    .eq('id',id).eq(conf.dueno,user.id).maybeSingle();
+  if(error||!publicacion)throw new Error('No tienes permiso para administrar estas fotografías.');
+  return {conf,user,publicacion};
+}
+async function abrirGaleriaPatitas(tipo,id){
+  if(galeriaPatitasOcupada)return;
+  try{
+    const {conf,publicacion}=await galeriaPatitasPropiedad(tipo,id);
+    let fotos=[];
+    if(tipo==='negocio'){
+      if(publicacion.image_path)fotos=[{id:'principal',image_path:publicacion.image_path}];
+    }else{
+      const {data,error}=await supabaseClient.from(conf.fotos)
+        .select('id,image_path,created_at').eq(conf.relacion,id)
+        .order('created_at',{ascending:tipo!=='mascota'&&tipo!=='perdida'});
+      if(error)throw error;
+      fotos=data||[];
+    }
+    const nombre=publicacion.pet_name||publicacion.name||conf.titulo;
+    const tarjetaFoto=fotos.map((f,index)=>{
+      const url=supabaseClient.storage.from(conf.bucket).getPublicUrl(f.image_path).data.publicUrl;
+      const acciones=tipo==='negocio'
+       ?`<button type="button" class="btn light small" onclick="galeriaPatitasElegirReemplazo('${tipo}','${escapeAttr(id)}','principal')">🔁 Reemplazar</button><button type="button" class="btn outline small" onclick="galeriaPatitasEliminar('${tipo}','${escapeAttr(id)}','principal')">🗑️ Quitar foto</button>`
+       :`<button type="button" class="btn light small" onclick="galeriaPatitasElegirReemplazo('${tipo}','${escapeAttr(id)}','${escapeAttr(f.id)}')">🔁 Reemplazar</button><button type="button" class="btn outline small" onclick="galeriaPatitasEliminar('${tipo}','${escapeAttr(id)}','${escapeAttr(f.id)}')">🗑️ Quitar foto</button>`;
+      return `<div class="photo-manager-item"><div class="photo-manager-image"><img src="${escapeAttr(url)}" alt="Foto ${index+1} de ${escapeAttr(nombre)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden')"><span class="hidden">🖼️ Imagen no disponible</span></div><span class="photo-manager-indicator">${index===0?'📌 Foto principal':`Foto ${index+1}`}</span><div class="photo-manager-actions">${acciones}</div></div>`;
+    }).join('');
+    document.getElementById('modalRoot').innerHTML=`<div class="modal-backdrop" onclick="if(event.target===this&&!galeriaPatitasOcupada)closeModal()"><div class="modal photo-manager-modal" id="galeriaPatitasModal" role="dialog" aria-modal="true" aria-labelledby="galeriaPatitasTitulo"><div class="modal-head"><h2 id="galeriaPatitasTitulo">📷 Fotografías de ${escapeHtml(nombre)}</h2><button type="button" class="close" onclick="if(!galeriaPatitasOcupada)closeModal()" aria-label="Cerrar galería">✕</button></div><p class="muted photo-manager-intro">${tipo==='negocio'?'Este catálogo utiliza una fotografía principal por publicación.':'Puedes gestionar cada fotografía por separado.'} Los cambios se guardan sin modificar el resto de la publicación.</p><div class="photo-manager-grid">${tarjetaFoto||'<p class="photo-manager-empty">Esta publicación todavía no tiene fotografías.</p>'}</div><div class="photo-manager-add"><label for="galeriaPatitasNuevas">${tipo==='negocio'?'Agregar fotografía principal':'Agregar fotografías'}</label><input id="galeriaPatitasNuevas" type="file" accept="image/jpeg,image/png,image/webp" ${tipo==='negocio'?'':'multiple'} aria-describedby="galeriaPatitasAyuda"><small id="galeriaPatitasAyuda">JPG, PNG o WEBP. Máximo 5 MB por foto. ${tipo==='negocio'?'Si ya hay una imagen, utiliza «Reemplazar».':'Hasta 5 por operación.'}</small><button type="button" class="btn small" onclick="galeriaPatitasAgregar('${tipo}','${escapeAttr(id)}')">📷 ${tipo==='negocio'?'Guardar fotografía':'Agregar fotos'}</button></div><input type="file" id="galeriaPatitasReemplazo" accept="image/jpeg,image/png,image/webp" class="hidden" aria-label="Nueva fotografía de reemplazo"><p class="photo-manager-status" id="galeriaPatitasEstado" aria-live="polite"></p></div></div>`;
+    document.getElementById('galeriaPatitasReemplazo').addEventListener('change',async function(){
+      const tipoElegido=this.dataset.tipo,idElegido=this.dataset.id,fotoElegida=this.dataset.foto;
+      if(this.files?.length)await galeriaPatitasGuardar(tipoElegido,idElegido,'reemplazar',[...this.files],fotoElegida);
+    });
+  }catch(error){alert('No se pudo abrir la galería: '+error.message);}
+}
+function galeriaPatitasElegirReemplazo(tipo,id,idFoto){
+  if(galeriaPatitasOcupada)return;
+  const input=document.getElementById('galeriaPatitasReemplazo');
+  if(!input)return;
+  input.value='';input.dataset.tipo=tipo;input.dataset.id=id;input.dataset.foto=idFoto;input.click();
+}
+async function galeriaPatitasAgregar(tipo,id){
+  const fotos=document.getElementById('galeriaPatitasNuevas')?.files;
+  if(!fotos?.length){galeriaPatitasMensaje('Selecciona primero una fotografía.',true);return;}
+  await galeriaPatitasGuardar(tipo,id,'agregar',[...fotos],null);
+}
+async function galeriaPatitasLimpieza(conf,uid,ruta){
+  if(!ruta||!ruta.startsWith(uid+'/'))return 'No se eliminó el archivo antiguo de Storage porque su ruta no coincide con la del usuario.';
+  try{
+    // El bucket pet-photos lo comparten varias secciones: no borrar rutas
+    // que sigan referenciadas por otra publicación.
+    const tablas=conf.bucket==='pet-photos'
+      ?['pet_photos','lost_pet_photos','adoption_photos']
+      :['business_listings'];
+    for(const tabla of tablas){
+      const {data:referencias,error:refError}=await supabaseClient.from(tabla)
+        .select('id').eq('image_path',ruta).limit(1);
+      if(refError)throw refError;
+      if(referencias?.length)return '';
+    }
+    const {error}=await supabaseClient.storage.from(conf.bucket).remove([ruta]);
+    if(error)throw error;
+    return '';
+  }catch(error){console.warn('Archivo pendiente de limpieza:',ruta,error);return 'La foto se retiró de la publicación, pero su archivo puede permanecer en Storage.';}
+}
+async function galeriaPatitasRefrescar(tipo,id,advertencia=''){
+  galeriaPatitasCambiarEstado(false);
+  // Las listas se actualizan sin necesidad de modificar los datos de la publicación.
+  if(tipo==='mascota'){
+    await cargarMascotas();
+    if(document.getElementById('petResults'))filterPets();
+  }else if(tipo==='adopcion'){
+    await cargarAdopciones();
+  }else if(tipo==='perdida'){
+    await cargarAvisos();
+  }else if(tipo==='negocio'){
+    await cargarCatalogo();
+  }
+  await abrirGaleriaPatitas(tipo,id);
+  if(advertencia)galeriaPatitasMensaje(advertencia,true);
+}
+async function galeriaPatitasGuardar(tipo,id,modo,archivos,idFoto){
+  if(galeriaPatitasOcupada)return;
+  let fotos;
+  try{fotos=galeriaPatitasValidarArchivos(archivos,modo==='agregar'&&tipo!=='negocio');}
+  catch(error){galeriaPatitasMensaje(error.message,true);return;}
+  galeriaPatitasCambiarEstado(true);galeriaPatitasMensaje('Guardando fotografía(s)...');
+  let aviso='';
+  try{
+    const {conf,user,publicacion}=await galeriaPatitasPropiedad(tipo,id);
+    if(tipo==='negocio'&&modo==='agregar'&&publicacion.image_path)throw new Error('Esta publicación ya tiene una fotografía. Usa «Reemplazar».');
+    const rutaAnterior=tipo==='negocio'?publicacion.image_path:null;
+    let anterior=null;
+    if(tipo!=='negocio'&&modo==='reemplazar'){
+      const {data,error}=await supabaseClient.from(conf.fotos).select('id,image_path,created_at')
+        .eq('id',idFoto).eq(conf.relacion,id).maybeSingle();
+      if(error||!data)throw new Error('La fotografía anterior ya no está disponible.');
+      anterior=data;
+    }
+    let procesadas=0;
+    for(const archivo of fotos){
+      const ruta=galeriaPatitasRuta(tipo,id,user.id,archivo);
+      const {error:subidaError}=await supabaseClient.storage.from(conf.bucket)
+        .upload(ruta,archivo,{contentType:archivo.type,upsert:false});
+      if(subidaError)throw new Error('No se pudo subir la foto: '+subidaError.message);
+      let vinculada=false;
+      try{
+        if(tipo==='negocio'){
+          const {data,error}=await supabaseClient.from(conf.tabla)
+            .update({image_path:ruta,updated_at:new Date().toISOString()})
+            .eq('id',id).eq(conf.dueno,user.id).select('id');
+          if(error||!data?.length)throw error||new Error('No se pudo cambiar la fotografía principal.');
+          vinculada=true;
+        }else{
+          const {data,error}=await supabaseClient.from(conf.fotos)
+            .insert({...((modo==='reemplazar'&&anterior?.created_at)?{created_at:anterior.created_at}:{}),[conf.relacion]:id,image_path:ruta}).select('id').single();
+          if(error||!data)throw error||new Error('No se pudo registrar la fotografía.');
+          vinculada=true;
+          if(modo==='reemplazar'&&anterior){
+            const {data:borrada,error:borrarError}=await supabaseClient.from(conf.fotos)
+              .delete().eq('id',anterior.id).eq(conf.relacion,id).select('id');
+            if(borrarError||!borrada?.length){
+              aviso='La fotografía nueva se agregó, pero la anterior no pudo quitarse. Puedes volver a intentarlo.';
+            }else{
+              const nota=await galeriaPatitasLimpieza(conf,user.id,anterior.image_path);
+              if(nota)aviso=nota;
+            }
+          }
+        }
+      }catch(error){
+        if(!vinculada)await supabaseClient.storage.from(conf.bucket).remove([ruta]);
+        throw error;
+      }
+      if(tipo==='negocio'&&rutaAnterior){
+        const nota=await galeriaPatitasLimpieza(conf,user.id,rutaAnterior);
+        if(nota)aviso=nota;
+      }
+      procesadas++;
+    }
+    await galeriaPatitasRefrescar(tipo,id,aviso);
+    if(!aviso)galeriaPatitasMensaje(`${procesadas} fotografía(s) guardada(s) correctamente.`);
+  }catch(error){
+    galeriaPatitasCambiarEstado(false);
+    galeriaPatitasMensaje('No se pudo completar toda la operación: '+error.message+'. Si algunas fotografías se guardaron, cierra y vuelve a abrir la galería para verlas.',true);
+  }
+}
+async function galeriaPatitasEliminar(tipo,id,idFoto){
+  if(galeriaPatitasOcupada)return;
+  if(!confirm('¿Quitar esta fotografía de la publicación? Este cambio no se puede deshacer.'))return;
+  galeriaPatitasCambiarEstado(true);galeriaPatitasMensaje('Quitando fotografía...');
+  try{
+    const {conf,user,publicacion}=await galeriaPatitasPropiedad(tipo,id);
+    let ruta='';
+    if(tipo==='negocio'){
+      ruta=publicacion.image_path;
+      if(!ruta)throw new Error('La publicación ya no tiene fotografía.');
+      const {data,error}=await supabaseClient.from(conf.tabla)
+        .update({image_path:null,updated_at:new Date().toISOString()})
+        .eq('id',id).eq(conf.dueno,user.id).eq('image_path',ruta).select('id');
+      if(error||!data?.length)throw error||new Error('La imagen cambió; vuelve a abrir la galería.');
+    }else{
+      const {data:foto,error:fError}=await supabaseClient.from(conf.fotos).select('id,image_path')
+        .eq('id',idFoto).eq(conf.relacion,id).maybeSingle();
+      if(fError||!foto)throw new Error('No se encontró la fotografía.');
+      ruta=foto.image_path;
+      const {data,error}=await supabaseClient.from(conf.fotos).delete()
+        .eq('id',idFoto).eq(conf.relacion,id).select('id');
+      if(error||!data?.length)throw error||new Error('No se pudo quitar la fotografía.');
+    }
+    const advertencia=await galeriaPatitasLimpieza(conf,user.id,ruta);
+    await galeriaPatitasRefrescar(tipo,id,advertencia);
+    if(!advertencia)galeriaPatitasMensaje('Fotografía quitada correctamente.');
+  }catch(error){
+    galeriaPatitasCambiarEstado(false);
+    galeriaPatitasMensaje('No se pudo quitar la foto: '+error.message,true);
+  }
+}
+
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden){
     programarRecargaCatalogo();
@@ -4157,7 +4396,7 @@ function tarjetaCatalogo(f){
  <h3>${escapeHtml(f.name)}</h3><p><strong>${escapeHtml(f.category)}</strong></p><p>${escapeHtml(f.description)}</p>
  <div class="catalog-location">📍 <span><strong>Zona del negocio:</strong> ${escapeHtml(f.location||'Todavía no indicada por el negocio')}</span></div>
  <strong class="price">S/ ${Number(f.price).toFixed(2)}</strong>
- ${propio?`<div class="catalog-controls"><button class="btn light small" onclick="abrirFormularioCatalogo('${escapeAttr(f.id)}')">Editar</button><button class="btn outline small" onclick="cambiarEstadoCatalogo('${escapeAttr(f.id)}')">${f.status==='oculto'?'Mostrar':'Ocultar'}</button><button class="btn outline small" onclick="eliminarCatalogo('${escapeAttr(f.id)}')">Eliminar</button></div>`
+ ${propio?`<div class="catalog-controls"><button type="button" class="btn light small" onclick="abrirGaleriaPatitas('negocio','${escapeAttr(f.id)}')">📷 Gestionar foto</button><button class="btn light small" onclick="abrirFormularioCatalogo('${escapeAttr(f.id)}')">Editar</button><button class="btn outline small" onclick="cambiarEstadoCatalogo('${escapeAttr(f.id)}')">${f.status==='oculto'?'Mostrar':'Ocultar'}</button><button class="btn outline small" onclick="eliminarCatalogo('${escapeAttr(f.id)}')">Eliminar</button></div>`
  : f.status==='publicado'?`<div class="catalog-controls"><button type="button" class="btn small" onclick="contactarNegocio('${escapeAttr(f.id)}')">💬 Consultar al negocio</button></div>`:''}
  </div></article>`;
 }
