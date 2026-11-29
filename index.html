@@ -207,6 +207,13 @@ html{scroll-padding-top:88px}
 .catalog-body{padding:16px}.catalog-body h3{margin:8px 0}.catalog-body p{font-size:13px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
 .catalog-controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 @media(max-width:650px){.catalog-grid{grid-template-columns:1fr}}
+/* Publicaciones ocultas: estado claro para el negocio, sin alterar la visibilidad publica. */
+.catalog-card--hidden{border:2px solid #d92d38;box-shadow:0 0 0 2px #ffe5e7}
+.catalog-card--hidden .catalog-image{position:relative;background:#fff4f1}
+.catalog-hidden-photo-label{position:absolute;top:12px;left:12px;right:12px;z-index:1;border-radius:10px;padding:10px 12px;text-align:center;background:#b42318;color:#fff;font-size:12px;font-weight:900;letter-spacing:.03em;box-shadow:0 5px 14px #7b1d1d36}
+.catalog-hidden-badge{display:inline-block;margin-left:6px;border-radius:999px;padding:6px 11px;background:#b42318;color:#fff;font-size:12px;font-weight:900}
+.catalog-hidden-notice{margin:13px 0 10px;padding:11px 12px;border-radius:11px;background:#fff0f1;border:1px solid #ffb7bd;color:#a61b24;font-size:13px;line-height:1.45;font-weight:750}
+@media(max-width:540px){.catalog-hidden-photo-label{font-size:11px;padding:9px 10px}}
 /* Patitas: validaciones accesibles para publicar o editar el catálogo PET. */
 #formCatalogoPatitas .catalog-form-error{border:1px solid #f4aaa0;background:#fff0ed;color:#a5221c;border-radius:12px;padding:12px 13px;margin:13px 0;font-size:13px;line-height:1.5}
 #formCatalogoPatitas .catalog-form-error:focus{outline:2px solid #bd4037;outline-offset:2px}
@@ -3756,8 +3763,10 @@ function imagenCatalogo(f){
 }
 function tarjetaCatalogo(f){
  const propio=currentRole==='business'&&f.business_id===usuarioId;
+ const estaOculto=propio&&f.status==='oculto';
  const foto=imagenCatalogo(f);
- return `<article class="catalog-card"><div class="catalog-image">${foto?`<img src="${escapeAttr(foto)}" alt="${escapeAttr(f.name)}" loading="lazy">`:'🛍️'}</div><div class="catalog-body"><span class="tag">${escapeHtml(f.kind==='servicio'?'Servicio':'Producto')}</span> ${f.status==='oculto'?'<span class="tag" style="background:#e9edf0;color:#45515b">Oculto</span>':''}
+ return `<article class="catalog-card${estaOculto?' catalog-card--hidden':''}"><div class="catalog-image">${foto?`<img src="${escapeAttr(foto)}" alt="${escapeAttr(f.name)}" loading="lazy">`:'🛍️'}${estaOculto?'<div class="catalog-hidden-photo-label">🚫 PUBLICACIÓN OCULTA</div>':''}</div><div class="catalog-body"><span class="tag">${escapeHtml(f.kind==='servicio'?'Servicio':'Producto')}</span>${estaOculto?' <span class="catalog-hidden-badge">OCULTO</span>':''}
+ ${estaOculto?'<div class="catalog-hidden-notice" role="status">⚠️ Este producto o servicio NO es visible para los clientes. Pulsa «Mostrar» para volver a publicarlo.</div>':''}
  <h3>${escapeHtml(f.name)}</h3><p><strong>${escapeHtml(f.category)}</strong></p><p>${escapeHtml(f.description)}</p>
  <div class="catalog-location">📍 <span><strong>Zona del negocio:</strong> ${escapeHtml(f.location||'Todavía no indicada por el negocio')}</span></div>
  <strong class="price">S/ ${Number(f.price).toFixed(2)}</strong>
