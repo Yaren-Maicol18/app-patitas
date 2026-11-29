@@ -558,6 +558,8 @@ body.patitas-booting .startup-screen{display:flex}
 .pet-chat-ref-body strong{font-size:13px;line-height:1.25;overflow-wrap:anywhere}
 .pet-chat-ref-detail{font-size:11px;color:#526476;overflow-wrap:anywhere;line-height:1.35}
 .pet-chat-ref-id{font-size:10px;color:#6d7780;overflow-wrap:anywhere}
+.pet-chat-reference-card .pet-chat-ref-detail{line-height:1.3}
+.business-chat-product-ref{line-height:1.25;overflow-wrap:anywhere}
 .dashboard.chat-focus .pet-chat-reference-card{flex:0 0 auto}
 .adoption-chat-modal > .pet-chat-reference-card{flex:0 0 auto;border:1px solid #eadcc9;
  border-radius:12px;margin:0 0 9px}
@@ -3465,6 +3467,20 @@ function iniciarActualizacionChat() {
 function obtenerParticipante(c) {
   return c.owner_id === usuarioId ? 'Persona que encontró la mascota' : 'Dueño de la mascota';
 }
+// Consulta únicamente nombres de perfil de participantes validados por Supabase.
+// Nunca consultar perfiles ajenos directamente ni mostrar correo o teléfono.
+async function nombresParticipantesChatPatitas(tipo,id){
+ if(!usuarioId||!id)return null;
+ try{
+  const {data,error}=await supabaseClient.rpc('patitas_nombres_participantes_chat',{
+   p_tipo:tipo,p_chat_id:id
+  });
+  if(error){console.warn('No se pudieron consultar los nombres del chat:',error.message);return null;}
+  if(!data||typeof data!=='object')return null;
+  const limpiar=valor=>typeof valor==='string'?valor.trim().slice(0,100):'';
+  return {responsable:limpiar(data.responsable),contacto:limpiar(data.contacto)};
+ }catch(error){console.warn('Los nombres del chat no están disponibles:',error);return null;}
+}
 // Fichas breves y legibles para identificar el aviso o solicitud del chat.
 function fotoReferenciaChatPatitas(url,nombre,emoji){
   const simbolo=escapeHtml(emoji||'🐾');
@@ -3478,8 +3494,9 @@ async function cargarFichaChatPerdidasPatitas(c){
  if(!destino||!c?.id)return;
  const id=String(c.lost_pet_id||''),cuenta=usuarioId,sesion=versionSesionPatitas;
  const ref=id?id.slice(0,8).toUpperCase():'NO DISPONIBLE';
- let aviso=null,ruta='';
+ let aviso=null,ruta='',identidad=null;
  try{
+  identidad=await nombresParticipantesChatPatitas('perdidas',c.id);
   if(id){
    const [resAviso,resFotos]=await Promise.all([
     supabaseClient.from('lost_pets')
@@ -3504,22 +3521,26 @@ async function cargarFichaChatPerdidasPatitas(c){
   <span class="pet-chat-ref-label">Estás hablando sobre este aviso</span>
   <strong>${escapeHtml(nombre)}</strong>
   <span class="pet-chat-ref-detail">${detalle||'El aviso ya no está disponible; esta conversación conserva su referencia.'}</span>
+  <span class="pet-chat-ref-detail">Aviso publicado por: ${escapeHtml(identidad?.responsable||'Nombre no disponible')} · Contacto: ${escapeHtml(identidad?.contacto||'Nombre no disponible')}</span>
   <span class="pet-chat-ref-id">Referencia del aviso: ${escapeHtml(ref)}</span></span>`;
+ const otroNombre=cuenta===c.owner_id?identidad?.contacto:identidad?.responsable;
+ const subtitulo=document.getElementById('lostChatParticipantLabel');
+ if(subtitulo)subtitulo.textContent=otroNombre?`Conversación con ${otroNombre}`:obtenerParticipante(c);
 }
 // Cada chat de adopción está asociado a UNA solicitud, incluso cuando varios usuarios solicitan una mascota.
 async function cargarFichaChatAdopcionPatitas(r,p){
  const destino=document.getElementById('adoptionChatPetCard');
  if(!destino||!r?.id||!p?.id)return;
  const cuenta=usuarioId,sesion=versionSesionPatitas;
- let ruta='',nombreAlbergue='';
+ let ruta='',identidad=null;
  try{
-  const [resFotos,resPerfil]=await Promise.all([
+  const [resFotos,nombres]=await Promise.all([
     supabaseClient.from('adoption_photos')
       .select('image_path').eq('adoption_id',p.id).order('created_at',{ascending:true}).limit(1),
-    supabaseClient.from('profiles').select('full_name').eq('id',p.shelter_id).maybeSingle()
+    nombresParticipantesChatPatitas('adopcion',r.id)
   ]);
   if(!resFotos.error&&resFotos.data?.[0]?.image_path)ruta=resFotos.data[0].image_path;
-  if(!resPerfil.error&&resPerfil.data?.full_name)nombreAlbergue=String(resPerfil.data.full_name).trim();
+  identidad=nombres;
  }catch(error){console.warn('No se pudo completar la ficha de adopción:',error);}
  if(chatAdopcionActivo?.id!==r.id||usuarioId!==cuenta||versionSesionPatitas!==sesion||
     document.getElementById('adoptionChatPetCard')!==destino)return;
@@ -3527,7 +3548,7 @@ async function cargarFichaChatAdopcionPatitas(r,p){
  const url=ruta?urlFotoAdopcion(ruta):'';
  const estadoPublicacion=({disponible:'Disponible',en_proceso:'En proceso',adoptado:'Adoptado'})[p.status]||p.status||'No disponible';
  const estadoSolicitud=etiquetaEstadoSolicitud(r.status);
- const datos=[`Albergue: ${nombreAlbergue||'Responsable de la publicación'}`,`Mascota: ${estadoPublicacion}`,`Solicitud: ${estadoSolicitud}`];
+ const datos=[`Albergue: ${identidad?.responsable||'Nombre no disponible'}`,`Solicitante: ${identidad?.contacto||'Nombre no disponible'}`,`Mascota: ${estadoPublicacion}`,`Solicitud: ${estadoSolicitud}`];
  destino.innerHTML=`${fotoReferenciaChatPatitas(url,nombre,(p.species||'').toLowerCase()==='gato'?'🐱':'🐶')}
   <span class="pet-chat-ref-body"><span class="pet-chat-ref-label">Esta conversación corresponde a esta adopción</span>
   <strong>${escapeHtml(nombre)}</strong><span class="pet-chat-ref-detail">${datos.map(escapeHtml).join(' · ')}</span>
@@ -3653,7 +3674,7 @@ async function abrirConversacion(conversacionId) {
     if (activePage !== 'mensajes' || conversacionActivaId !== conversacionId) return;
     destino.innerHTML = `<section class="chat-shell">
       <div class="chat-header"><button type="button" class="btn light small" onclick="cargarConversaciones()">← Volver</button>
-      <div><strong>${escapeHtml(obtenerTituloChat(c))}</strong><small>${escapeHtml(obtenerParticipante(c))}</small></div></div>
+      <div><strong>${escapeHtml(obtenerTituloChat(c))}</strong><small id="lostChatParticipantLabel">${escapeHtml(obtenerParticipante(c))}</small></div></div>
       <div class="pet-chat-reference-card" id="lostChatPetCard" aria-live="polite"><span class="pet-chat-ref-label">Cargando datos del aviso…</span></div>
       <div class="chat-messages" id="chatMessages" role="log" aria-label="Mensajes de mascotas perdidas" aria-live="polite">Cargando mensajes...</div>
       <form class="chat-compose" onsubmit="enviarMensaje(event)">
@@ -3861,20 +3882,15 @@ async function cargarFichaConsultaNegocio(c){
  if(!destino||!c?.id)return;
  const idPublicacion=String(c.listing_id||'');
  const referencia=idPublicacion?idPublicacion.slice(0,8).toUpperCase():'NO DISPONIBLE';
- let ficha=null,nombreNegocio='';
+ let ficha=null,identidad=null;
  try{
+  identidad=await nombresParticipantesChatPatitas('negocio',c.id);
   if(idPublicacion){
    const {data,error}=await supabaseClient.from('business_listings')
     .select('id,kind,name,category,location,price,image_path,status')
     .eq('id',idPublicacion).maybeSingle();
    if(error)console.warn('No se pudo consultar la ficha del producto o servicio:',error);
    else ficha=data;
-  }
-  // El nombre público es opcional: puede no ser legible según la política RLS.
-  if(c.business_id){
-   const {data,error}=await supabaseClient.from('profiles')
-    .select('full_name').eq('id',c.business_id).maybeSingle();
-   if(!error&&data?.full_name)nombreNegocio=String(data.full_name).trim();
   }
  }catch(error){console.warn('Ficha de publicación no disponible:',error);}
  // No modificar un chat diferente si el usuario navegó mientras cargaba la ficha.
@@ -3890,7 +3906,7 @@ async function cargarFichaConsultaNegocio(c){
    <span class="business-chat-product-caption">Estás consultando esta publicación</span>
    <strong>${escapeHtml(ficha.name||c.listing_name||'Publicación')}</strong>
    <div class="business-chat-product-details"><span>${escapeHtml(tipo)}</span>${Number.isFinite(precio)?`<span>Precio: S/ ${precio.toFixed(2)}</span>`:''}${ficha.location?`<span>Zona: ${escapeHtml(ficha.location)}</span>`:''}</div>
-   ${nombreNegocio?`<span class="business-chat-product-ref">Negocio: ${escapeHtml(nombreNegocio)}</span>`:''}
+   <span class="business-chat-product-ref">Negocio PET: ${escapeHtml(identidad?.responsable||'Nombre no disponible')} · Cliente: ${escapeHtml(identidad?.contacto||'Nombre no disponible')}</span>
    <span class="business-chat-product-ref">Referencia de publicación: ${escapeHtml(referencia)}${ficha.status==='oculto'?' · Actualmente oculta':''}</span>
   </div>`;
  }else{
@@ -3898,9 +3914,13 @@ async function cargarFichaConsultaNegocio(c){
    <div class="business-chat-product-text"><span class="business-chat-product-caption">Consulta asociada a una publicación específica</span>
    <strong>${escapeHtml(c.listing_name||'Publicación')}</strong>
    <span class="business-chat-product-details">La ficha ya no está disponible en el catálogo. Los mensajes de este chat siguen asociados a la referencia original.</span>
+   <span class="business-chat-product-ref">Negocio PET: ${escapeHtml(identidad?.responsable||'Nombre no disponible')} · Cliente: ${escapeHtml(identidad?.contacto||'Nombre no disponible')}</span>
    <span class="business-chat-product-ref">Referencia de publicación: ${escapeHtml(referencia)}</span></div>`;
  }
  destino.innerHTML=html;
+ const otroNombre=c.business_id===usuarioId?identidad?.contacto:identidad?.responsable;
+ const subtitulo=document.getElementById('businessChatParticipantLabel');
+ if(subtitulo)subtitulo.textContent=otroNombre?`Conversación con ${otroNombre}`:(c.business_id===usuarioId?'Conversación con cliente':'Conversación con negocio PET');
 }
 async function abrirConsultaNegocio(id){
   if(activePage!=='mensajes'||modoMensajesPatitas!=='negocios'){
@@ -3918,7 +3938,7 @@ async function abrirConsultaNegocio(id){
     if(error||!c)throw error||Error('Consulta no disponible.');
     if(activePage!=='mensajes'||modoMensajesPatitas!=='negocios'||consultaNegocioActivaId!==id)return;
     destino.innerHTML=`<section class="chat-shell"><div class="chat-header"><button class="btn light small" type="button" onclick="volverConsultasNegocio()">← Volver</button>
-       <div><strong>🛍️ ${escapeHtml(c.listing_name)}</strong><small>${c.business_id===usuarioId?'Conversación con cliente':'Conversación con negocio PET'}</small></div></div>
+       <div><strong>🛍️ ${escapeHtml(c.listing_name)}</strong><small id="businessChatParticipantLabel">${c.business_id===usuarioId?'Conversación con cliente':'Conversación con negocio PET'}</small></div></div>
        <div class="business-chat-product-card" id="businessChatProductCard" aria-label="Datos de la publicación consultada" aria-live="polite"><span class="business-chat-product-caption">Cargando ficha de la publicación…</span></div>
        <div class="business-chat-label">Este chat sirve para consultar disponibilidad, precio, entrega y condiciones. Patitas no procesa compras ni pagos. Evita enviar información financiera.</div>
        <div class="chat-messages" id="businessChatMessages" role="log" aria-label="Mensajes con negocio PET" aria-live="polite">Cargando mensajes...</div>
