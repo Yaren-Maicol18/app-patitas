@@ -613,6 +613,23 @@ body.patitas-booting .startup-screen{display:flex}
 .photo-manager-help{font-size:12px;color:#7d6350;margin:-5px 0 9px}
 .photo-manager-empty{grid-column:1/-1;text-align:center;color:#6b7880;background:#fff8f0;padding:26px 12px;border-radius:12px}
 @media(max-width:520px){.photo-manager-modal{max-height:92dvh}.photo-manager-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.photo-manager-image{height:115px}.photo-manager-actions .btn{font-size:11px;padding:8px 5px}}
+/* Carruseles de fotografías en tarjetas: Mis mascotas, Perdidas y Adopciones. */
+.patitas-card-carousel{position:relative;isolation:isolate;overflow:hidden}
+.patitas-card-carousel .patitas-card-slide{position:absolute;inset:0;width:100%;height:100%!important;object-fit:contain;display:block;z-index:0}
+.patitas-card-carousel .patitas-card-fallback{position:absolute;inset:0;display:grid;place-items:center;font-size:62px;z-index:0}
+.patitas-card-carousel .patitas-carousel-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:2;display:grid;place-items:center;width:38px;height:42px;border:1px solid #e9cdb0;border-radius:12px;background:#fffdf4ef;color:#88420d;font-size:26px;font-weight:800;line-height:1;box-shadow:0 3px 12px #3a220d2a}
+.patitas-card-carousel .patitas-carousel-arrow:hover{background:#fff0d9}
+.patitas-card-carousel .patitas-carousel-arrow:focus-visible,.patitas-card-carousel .patitas-carousel-dot:focus-visible{outline:3px solid #bd5700;outline-offset:2px}
+.patitas-carousel-prev{left:8px}.patitas-carousel-next{right:8px}
+.patitas-card-carousel .patitas-carousel-indicator{position:absolute;bottom:9px;right:9px;z-index:2;border-radius:22px;padding:4px 9px;background:#203348d9;color:#fff;font-size:11px;font-weight:800;line-height:1.25}
+.patitas-card-carousel .patitas-carousel-dots{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:2;display:flex;gap:7px;align-items:center;padding:6px 8px;border-radius:18px;background:#2033488a;max-width:55%;overflow-x:auto}
+.patitas-card-carousel .patitas-carousel-dot{width:9px;height:9px;min-width:9px;padding:0;border-radius:50%;border:1px solid white;background:#fff9;box-shadow:0 1px 3px #28384877}
+.patitas-card-carousel .patitas-carousel-dot.is-active{background:#ff9c31;border-color:#fff;transform:scale(1.14)}
+.adoption-photo-thumbs button{flex:none;border:0;background:transparent;border-radius:9px;padding:0;cursor:pointer}
+.adoption-photo-thumbs button:focus-visible{outline:3px solid #e98726;outline-offset:2px}
+.adoption-photo-thumbs button.is-active img{border:2px solid #d66d13}
+@media(max-width:540px){.patitas-card-carousel .patitas-carousel-arrow{width:40px;height:44px}.patitas-card-carousel .patitas-carousel-indicator{font-size:10px}}
+
 </style>
 </head>
 <body class="patitas-booting">
@@ -832,25 +849,23 @@ async function cargarMascotas() {
     console.error('Error al cargar mascotas:', error.message);
     return;
   }
-  pets = (data || []).map(mascota => ({
-    id: mascota.id,
-    owner_id: mascota.owner_id,
-    name: mascota.name,
-    kind: mascota.species +
-      (mascota.age !== null ? ' · ' + mascota.age + ' años' : ''),
-    place: mascota.location || 'Ubicación no especificada',
-    emoji: mascota.species.toLowerCase() === 'gato' ? '🐱' : '🐶',
-    // La primera foto registrada conserva el lugar principal, incluso tras añadir otras.
-    foto: mascota.pet_photos?.length
-  ? supabaseClient.storage.from('pet-photos')
-      .getPublicUrl(
-        ordenarFotosPatitas(mascota.pet_photos)[0].image_path
-      ).data.publicUrl
-  : null,
-    status: mascota.status === 'disponible'
-      ? 'Disponible'
-      : mascota.status
-  }));
+  pets = (data || []).map(mascota => {
+    const fotosOrdenadas=ordenarFotosPatitas(mascota.pet_photos)
+      .filter(f=>f.image_path)
+      .map(f=>supabaseClient.storage.from('pet-photos').getPublicUrl(f.image_path).data.publicUrl);
+    return {
+      id: mascota.id,
+      owner_id: mascota.owner_id,
+      name: mascota.name,
+      kind: mascota.species +
+        (mascota.age !== null ? ' · ' + mascota.age + ' años' : ''),
+      place: mascota.location || 'Ubicación no especificada',
+      emoji: mascota.species.toLowerCase() === 'gato' ? '🐱' : '🐶',
+      fotos: fotosOrdenadas,
+      foto: fotosOrdenadas[0] || null,
+      status: mascota.status === 'disponible' ? 'Disponible' : mascota.status
+    };
+  });
   if (currentUser) {
     renderPage();
   }
@@ -1284,7 +1299,7 @@ function portadaPatitas() {
     ${acceso('banner-peach','🐕','Mis mascotas','Gestiona sus perfiles y fotografías.','Ver mis mascotas','Mis mascotas','🐱 🐶')}
   </div>
   <div class="home-section-heading"><div><span class="tiny-kicker">TU COMUNIDAD</span><h2>Tus compañeros</h2></div><button type="button" class="text-link" onclick="navigate('Mis mascotas')">Ver todas ›</button></div>
-  <div class="pet-list home-pet-list">${mias.length?mias.slice(0,2).map(p=>petTile(p.emoji,p.name,p.kind,p.status,false,p.foto,p.id,p.owner_id)).join(''):'<div class="empty panel">Aún no tienes mascotas registradas. <button class="btn small" onclick="openCreate()">Agregar mascota</button></div>'}</div>
+  <div class="pet-list home-pet-list">${mias.length?mias.slice(0,2).map(p=>petTile(p.emoji,p.name,p.kind,p.status,false,p.foto,p.id,p.owner_id,p.fotos)).join(''):'<div class="empty panel">Aún no tienes mascotas registradas. <button class="btn small" onclick="openCreate()">Agregar mascota</button></div>'}</div>
   <div class="shortcut-panel"><button onclick="navigate('Mensajes')">💬 Mis mensajes <span class="chat-unread-badge hidden" data-unread-count></span><span>›</span></button><button onclick="navigate('Mis solicitudes')">📩 Mis solicitudes de adopción <span class="chat-unread-badge hidden" data-adoption-chat-total></span><span>›</span></button><button onclick="navigate('Perdidas')">🔎 Mascotas perdidas y encontradas <span>›</span></button><button onclick="navigate('Eventos')">📅 Eventos y campañas <span>›</span></button><button onclick="navigate('Donaciones')">🎁 Solicitudes de ayuda <span>›</span></button></div>`;
 }
 function enfocarConversacionPatitas(activar){
@@ -1332,7 +1347,8 @@ if(activePage==='inicio'){
             true,
             p.foto,
             p.id,
-            p.owner_id
+            p.owner_id,
+            p.fotos
           )).join('')
         : '<div class="empty">No hay mascotas para mostrar.</div>'
       }
@@ -1618,7 +1634,57 @@ function vistaAdopciones(){
   if(activePage==='rescatados') return `<div class="panel"><div class="panel-head"><h2>🐾 Mis rescatados en adopción</h2><button class="btn small" onclick="abrirPublicacionAdopcion()">＋ Publicar mascota</button></div><p class="muted">Publicaciones de adopción creadas por tu albergue.</p></div><div id="adoptionResults" class="empty">Cargando publicaciones...</div>`;
   return `<div class="panel"><div class="panel-head"><h2>❤️ Mascotas en adopción</h2><button class="btn light small" onclick="navigate('Mis solicitudes')">Mis solicitudes <span class="chat-unread-badge hidden" data-adoption-chat-total aria-label="Mensajes de adopción sin leer"></span></button></div><p class="muted">Conoce a los animales que buscan una familia. Las solicitudes se envían directamente al albergue.</p></div><div id="adoptionResults" class="empty">Cargando mascotas...</div>`;
 }
-// La tabla adoption_photos guarda rutas; las imágenes permanecen en Storage.
+
+// Carrusel de fotos para tarjetas. Respeta display_order de Supabase y no cambia la foto principal.
+function carruselFotosTarjetaPatitas(urls,clase,emoji,nombre){
+ const fotos=(urls||[]).filter(Boolean);
+ const titulo=escapeAttr(nombre||'mascota');
+ const ilustracion=escapeHtml(emoji||'🐾');
+ if(!fotos.length)return `<div class="${clase}">${ilustracion}</div>`;
+ const varios=fotos.length>1;
+ return `<div class="${clase} patitas-card-carousel" data-patitas-card-carousel data-active="0">
+  <span class="patitas-card-fallback hidden" aria-hidden="true">${ilustracion}</span>
+  ${fotos.map((url,i)=>`<img data-patitas-card-slide class="patitas-card-slide ${i?'hidden':''}" src="${escapeAttr(url)}" alt="Fotografía ${i+1} de ${fotos.length} de ${titulo}" loading="${i?'lazy':'eager'}" onerror="errorImagenCarruselPatitas(this)">`).join('')}
+  ${varios?`<button type="button" class="patitas-carousel-arrow patitas-carousel-prev" aria-label="Foto anterior de ${titulo}" onclick="moverCarruselPatitas(this,-1)">‹</button>
+  <button type="button" class="patitas-carousel-arrow patitas-carousel-next" aria-label="Foto siguiente de ${titulo}" onclick="moverCarruselPatitas(this,1)">›</button>
+  ${fotos.length<=8?`<div class="patitas-carousel-dots" role="group" aria-label="Elegir fotografía de ${titulo}">${fotos.map((_,i)=>`<button type="button" class="patitas-carousel-dot ${i===0?'is-active':''}" aria-label="Mostrar foto ${i+1} de ${fotos.length}" aria-pressed="${i===0?'true':'false'}" onclick="mostrarCarruselPatitas(this,${i})"></button>`).join('')}</div>`:''}
+  <span class="patitas-carousel-indicator" aria-live="polite">1 de ${fotos.length}</span>`:''}
+ </div>`;
+}
+function mostrarCarruselPatitas(control,indice){
+ const carrusel=control?.closest('[data-patitas-card-carousel]')||control?.closest('.adoption-card')?.querySelector('[data-patitas-card-carousel]');
+ if(!carrusel)return;
+ const imagenes=[...carrusel.querySelectorAll('[data-patitas-card-slide]')];
+ if(!imagenes.length)return;
+ const posicion=((Number(indice)||0)%imagenes.length+imagenes.length)%imagenes.length;
+ carrusel.dataset.active=String(posicion);
+ imagenes.forEach((imagen,i)=>imagen.classList.toggle('hidden',i!==posicion));
+ const fallback=carrusel.querySelector('.patitas-card-fallback');
+ if(fallback)fallback.classList.toggle('hidden',imagenes[posicion].dataset.fallo!=='1');
+ const contador=carrusel.querySelector('.patitas-carousel-indicator');
+ if(contador)contador.textContent=`${posicion+1} de ${imagenes.length}`;
+ carrusel.querySelectorAll('.patitas-carousel-dot').forEach((b,i)=>{
+  b.classList.toggle('is-active',i===posicion);
+  b.setAttribute('aria-pressed',i===posicion?'true':'false');
+ });
+ carrusel.closest('.adoption-card')?.querySelectorAll('.adoption-photo-thumbs button').forEach((b,i)=>{
+  b.classList.toggle('is-active',i===posicion);
+  b.setAttribute('aria-pressed',i===posicion?'true':'false');
+ });
+}
+function moverCarruselPatitas(control,cambio){
+ const carrusel=control?.closest('[data-patitas-card-carousel]');
+ if(!carrusel)return;
+ mostrarCarruselPatitas(control,Number(carrusel.dataset.active||0)+cambio);
+}
+function errorImagenCarruselPatitas(imagen){
+ if(!imagen)return;
+ imagen.dataset.fallo='1';
+ imagen.style.visibility='hidden';
+ if(!imagen.classList.contains('hidden'))imagen.closest('[data-patitas-card-carousel]')?.querySelector('.patitas-card-fallback')?.classList.remove('hidden');
+}
+
+// La tabla adoption_photos guarda rutas; las imágenes permanecen Storage.
 function urlFotoAdopcion(ruta){
  return supabaseClient.storage.from('pet-photos').getPublicUrl(ruta).data.publicUrl;
 }
@@ -1627,9 +1693,10 @@ function fotosDeAdopcion(post){
 }
 function vistaGaleriaAdopcion(post){
  const fotos=fotosDeAdopcion(post);
- if(!fotos.length)return `<div class="adoption-card-top">${post.species?.toLowerCase()==='gato'?'🐱':'🐶'}</div>`;
- const src=urlFotoAdopcion(fotos[0].image_path);
- return `<div class="adoption-card-top"><img id="adoptionMain_${escapeAttr(post.id)}" src="${escapeAttr(src)}" alt="Foto de ${escapeAttr(post.name)}" onerror="this.style.display='none'">${fotos.length>1?`<span class="adoption-photo-count">📷 ${fotos.length}</span>`:''}</div>${fotos.length>1?`<div class="adoption-photo-thumbs">${fotos.map((f,i)=>`<img src="${escapeAttr(urlFotoAdopcion(f.image_path))}" alt="Ver foto ${i+1} de ${escapeAttr(post.name)}" onclick="document.getElementById('adoptionMain_${escapeAttr(post.id)}').src=this.src">`).join('')}</div>`:''}`;
+ const urls=fotos.map(f=>urlFotoAdopcion(f.image_path));
+ const ilustracion=post.species?.toLowerCase()==='gato'?'🐱':'🐶';
+ return carruselFotosTarjetaPatitas(urls,'adoption-card-top',ilustracion,post.name)
+  +(fotos.length>1?`<div class="adoption-photo-thumbs" aria-label="Miniaturas de ${escapeAttr(post.name)}">${urls.map((url,i)=>`<button type="button" class="${i===0?'is-active':''}" aria-label="Ver foto ${i+1} de ${escapeAttr(post.name)}" aria-pressed="${i===0?'true':'false'}" onclick="mostrarCarruselPatitas(this,${i})"><img src="${escapeAttr(url)}" alt="" loading="lazy"></button>`).join('')}</div>`:'');
 }
 // Prioridad: mensajes no leídos > solicitudes pendientes > adopciones en proceso.
 // Los empates mantienen el orden por fecha de creación más reciente.
@@ -2483,22 +2550,12 @@ async function eliminarMascota(petId) {
     alert('Error al eliminar mascota: ' + error.message);
   }
 }
-function petTile(emoji, name, detail, status, adopt = false, foto = null, petId = null, ownerId = null) {
-  const imagen = foto
-    ? `<img src="${escapeAttr(foto)}"
-         alt="Foto de ${escapeAttr(name)}"
-         style="width:100%;height:130px;object-fit:contain;display:block;"
-         onerror="if(this.previousElementSibling)this.previousElementSibling.style.display='';this.remove();">`
-    : '';
-const esMiMascota = petId &&
-  usuarioId &&
-  ownerId === usuarioId;
+function petTile(emoji, name, detail, status, adopt = false, foto = null, petId = null, ownerId = null, fotos = null) {
+  const imagenes=Array.isArray(fotos)&&fotos.length?fotos:(foto?[foto]:[]);
+  const esMiMascota = petId && usuarioId && ownerId === usuarioId;
   return `
     <article class="pet-card">
-      <div class="pet-photo">
-        <span style="${foto ? 'display:none;' : ''}">${emoji}</span>
-        ${imagen}
-      </div>
+      ${carruselFotosTarjetaPatitas(imagenes,'pet-photo',emoji,name)}
       <div class="pet-info">
         <h3>${escapeHtml(name)}</h3>
         <p>${escapeHtml(detail)}</p>
@@ -2749,7 +2806,8 @@ petTile(
   true,
   p.foto,
   p.id,
-  p.owner_id
+  p.owner_id,
+  p.fotos
 )
       ).join('')
     : '<div class="empty">No encontramos mascotas con esos filtros.</div>';
@@ -3058,13 +3116,13 @@ function mostrarAvisos() {
     : '<div class="panel empty">No se encontraron avisos con esos filtros.</div>';
 }
 function avisoTarjeta(a) {
-  // Mantener la primera foto del aviso como portada, también tras nuevas cargas.
-  const fotos = ordenarFotosPatitas(a.lost_pet_photos);
-  const url = fotos.length ? supabaseClient.storage.from('pet-photos').getPublicUrl(fotos[0].image_path).data.publicUrl : null;
+  // Mostrar todas las imágenes en el orden personalizado de Supabase.
+  const urls=ordenarFotosPatitas(a.lost_pet_photos).filter(f=>f.image_path)
+    .map(f=>supabaseClient.storage.from('pet-photos').getPublicUrl(f.image_path).data.publicUrl);
   const ilustracion = a.species?.toLowerCase()==='gato'?'🐱':'🐶';
   const propia = usuarioId && a.user_id===usuarioId;
   return `<article class="lost-card">
-    <div class="lost-photo">${url?`<img src="${escapeAttr(url)}" alt="Foto de aviso" onerror="this.style.display='none';this.nextElementSibling.style.display='block'"><span style="display:none">${ilustracion}</span>`:ilustracion}</div>
+    ${carruselFotosTarjetaPatitas(urls,'lost-photo',ilustracion,a.pet_name||a.species||'mascota')}
     <div class="lost-body">
       <span class="lost-tag ${a.status==='resuelto'?'found':''}">${a.status==='resuelto'?'Encontrada':a.report_type==='encontrada'?'Mascota encontrada':'Mascota perdida'}</span>
       <h3>${escapeHtml(a.pet_name || a.species || 'Mascota sin nombre')}</h3>
