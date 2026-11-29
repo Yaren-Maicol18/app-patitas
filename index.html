@@ -542,6 +542,40 @@ body.patitas-booting .startup-screen{display:flex}
   .adoption-chat-modal .modal-head h2{font-size:16px}
 }
 
+/* PATITAS: ficha de referencia para conversaciones de mascotas perdidas y adopciones.
+   La información corresponde al ID del aviso o solicitud, nunca solo a un nombre. */
+.pet-chat-reference-card{
+ display:grid;grid-template-columns:54px minmax(0,1fr);align-items:center;gap:10px;
+ min-width:0;padding:8px 12px;background:#fffbf5;border-bottom:1px solid #eadcc9;
+ color:#23354b;
+}
+.pet-chat-ref-thumb{width:54px;height:54px;border:1px solid #ebdac4;border-radius:11px;
+ background:#fff0dc;overflow:hidden;display:grid;place-items:center;flex:none}
+.pet-chat-ref-thumb img{display:block;width:100%;height:100%;object-fit:contain}
+.pet-chat-ref-emoji{font-size:26px}
+.pet-chat-ref-body{min-width:0;display:flex;flex-direction:column;gap:2px}
+.pet-chat-ref-label{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.045em;color:#a45515}
+.pet-chat-ref-body strong{font-size:13px;line-height:1.25;overflow-wrap:anywhere}
+.pet-chat-ref-detail{font-size:11px;color:#526476;overflow-wrap:anywhere;line-height:1.35}
+.pet-chat-ref-id{font-size:10px;color:#6d7780;overflow-wrap:anywhere}
+.dashboard.chat-focus .pet-chat-reference-card{flex:0 0 auto}
+.adoption-chat-modal > .pet-chat-reference-card{flex:0 0 auto;border:1px solid #eadcc9;
+ border-radius:12px;margin:0 0 9px}
+@media(max-width:540px){
+ .pet-chat-reference-card{grid-template-columns:42px minmax(0,1fr);padding:6px 9px;gap:8px}
+ .pet-chat-ref-thumb{width:42px;height:42px;border-radius:9px}
+ .pet-chat-ref-emoji{font-size:21px}
+ .pet-chat-ref-label{font-size:9px}
+ .pet-chat-ref-body strong{font-size:12px}
+ .pet-chat-ref-detail,.pet-chat-ref-id{font-size:10px}
+ .adoption-chat-modal > .pet-chat-reference-card{margin-bottom:6px}
+}
+@media(max-height:490px){
+ .adoption-chat-modal > .pet-chat-reference-card{padding:4px 7px;gap:6px;margin-bottom:4px}
+ .adoption-chat-modal .pet-chat-ref-thumb{width:34px;height:34px}
+ .adoption-chat-modal > .pet-chat-reference-card{grid-template-columns:34px minmax(0,1fr)}
+}
+
 </style>
 </head>
 <body class="patitas-booting">
@@ -2018,7 +2052,7 @@ async function abrirChatAdopcion(id){
       .select('id,adoption_id,applicant_id,status').eq('id',id).single();
     if(errR||!r)throw errR||new Error('Solicitud no encontrada.');
     const {data:p,error:errP}=await supabaseClient.from('adoption_posts')
-      .select('id,name,shelter_id,status').eq('id',r.adoption_id).single();
+      .select('id,name,species,shelter_id,status').eq('id',r.adoption_id).single();
     if(errP||!p)throw errP||new Error('Publicación no disponible.');
     if(cuenta!==usuarioId||sesion!==versionSesionPatitas||!document.getElementById('adoptionChatLoader'))return;
     if(r.applicant_id!==cuenta&&p.shelter_id!==cuenta)throw Error('Solo pueden entrar los participantes.');
@@ -2029,11 +2063,13 @@ async function abrirChatAdopcion(id){
       <div class="modal adoption-chat-modal" role="dialog" aria-modal="true" aria-labelledby="adoptionChatTitle">
         <div class="modal-head"><h2 id="adoptionChatTitle">💬 Adopción de ${escapeHtml(p.name)}</h2><button type="button" class="close" onclick="closeModal()" aria-label="Cerrar conversación">✕</button></div>
         <p class="adoption-chat-caption">Chat privado entre el albergue y el solicitante. Confirmen requisitos, visitas y entrega. Evita compartir información financiera o enviar pagos por aquí.</p>
+        <div class="pet-chat-reference-card" id="adoptionChatPetCard" aria-live="polite"><span class="pet-chat-ref-label">Cargando datos de la mascota…</span></div>
         <div class="chat-shell"><div class="chat-messages" id="adoptionChatMessages" role="log" aria-label="Mensajes de adopción" aria-live="polite">Cargando mensajes...</div>
         ${puedeEnviar?`<form class="chat-compose" onsubmit="enviarChatAdopcion(event)"><textarea id="adoptionChatTexto" rows="2" maxlength="2000" required enterkeyhint="send" onkeydown="manejarEnterChat(event)" placeholder="Escribe un mensaje..."></textarea><button type="submit" class="btn">Enviar</button></form>`:'<p class="chat-hint">Este chat está cerrado para nuevos mensajes. Puedes consultar su historial.</p>'}
         </div><p class="chat-hint">Enter para enviar · Shift + Enter para salto de línea.</p>
         <p class="adoption-chat-error hidden" role="alert" id="adoptionChatError"></p>
       </div></div>`;
+    cargarFichaChatAdopcionPatitas(r,p);
     await cargarChatAdopcion();
     if(chatAdopcionActivo?.id!==id)return;
     intervaloChatAdopcion=setInterval(()=>{
@@ -3429,6 +3465,75 @@ function iniciarActualizacionChat() {
 function obtenerParticipante(c) {
   return c.owner_id === usuarioId ? 'Persona que encontró la mascota' : 'Dueño de la mascota';
 }
+// Fichas breves y legibles para identificar el aviso o solicitud del chat.
+function fotoReferenciaChatPatitas(url,nombre,emoji){
+  const simbolo=escapeHtml(emoji||'🐾');
+  const suplente=`<span class="pet-chat-ref-emoji" aria-hidden="true"${url?' style="display:none"':''}>${simbolo}</span>`;
+  return `<span class="pet-chat-ref-thumb">${url?`<img src="${escapeAttr(url)}" alt="${escapeAttr(nombre||'Fotografía de mascota')}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">`:''}${suplente}</span>`;
+}
+// Una conversación de mascotas perdidas siempre pertenece a un ID específico de aviso.
+// En caso de eliminación o restricciones de lectura se conserva la referencia, sin inventar datos.
+async function cargarFichaChatPerdidasPatitas(c){
+ const destino=document.getElementById('lostChatPetCard');
+ if(!destino||!c?.id)return;
+ const id=String(c.lost_pet_id||''),cuenta=usuarioId,sesion=versionSesionPatitas;
+ const ref=id?id.slice(0,8).toUpperCase():'NO DISPONIBLE';
+ let aviso=null,ruta='';
+ try{
+  if(id){
+   const [resAviso,resFotos]=await Promise.all([
+    supabaseClient.from('lost_pets')
+      .select('id,pet_name,species,breed,last_seen_location,status,report_type')
+      .eq('id',id).maybeSingle(),
+    supabaseClient.from('lost_pet_photos')
+      .select('image_path').eq('lost_pet_id',id).order('created_at',{ascending:false}).limit(1)
+   ]);
+   if(resAviso.error)console.warn('Ficha de mascota perdida no disponible:',resAviso.error);
+   else aviso=resAviso.data;
+   if(!resFotos.error&&resFotos.data?.[0]?.image_path)ruta=resFotos.data[0].image_path;
+  }
+ }catch(error){console.warn('No se pudieron obtener los detalles del aviso:',error);}
+ if(conversacionActivaId!==c.id||activePage!=='mensajes'||modoMensajesPatitas!=='mascotas'||
+    usuarioId!==cuenta||versionSesionPatitas!==sesion||document.getElementById('lostChatPetCard')!==destino)return;
+ const nombre=aviso?.pet_name||c.lost_pets?.pet_name||'Mascota de este aviso';
+ const simbolo=(aviso?.species||'').toLowerCase()==='gato'?'🐱':'🐶';
+ const url=ruta?supabaseClient.storage.from('pet-photos').getPublicUrl(ruta).data.publicUrl:'';
+ const estado=aviso?aviso.status==='resuelto'?'Aviso resuelto':aviso.report_type==='encontrada'?'Mascota encontrada':'Mascota perdida':'Aviso no disponible';
+ const detalle=[aviso?.species,aviso?.last_seen_location?`Último lugar: ${aviso.last_seen_location}`:'',estado].filter(Boolean).map(escapeHtml).join(' · ');
+ destino.innerHTML=`${fotoReferenciaChatPatitas(url,nombre,simbolo)}<span class="pet-chat-ref-body">
+  <span class="pet-chat-ref-label">Estás hablando sobre este aviso</span>
+  <strong>${escapeHtml(nombre)}</strong>
+  <span class="pet-chat-ref-detail">${detalle||'El aviso ya no está disponible; esta conversación conserva su referencia.'}</span>
+  <span class="pet-chat-ref-id">Referencia del aviso: ${escapeHtml(ref)}</span></span>`;
+}
+// Cada chat de adopción está asociado a UNA solicitud, incluso cuando varios usuarios solicitan una mascota.
+async function cargarFichaChatAdopcionPatitas(r,p){
+ const destino=document.getElementById('adoptionChatPetCard');
+ if(!destino||!r?.id||!p?.id)return;
+ const cuenta=usuarioId,sesion=versionSesionPatitas;
+ let ruta='',nombreAlbergue='';
+ try{
+  const [resFotos,resPerfil]=await Promise.all([
+    supabaseClient.from('adoption_photos')
+      .select('image_path').eq('adoption_id',p.id).order('created_at',{ascending:true}).limit(1),
+    supabaseClient.from('profiles').select('full_name').eq('id',p.shelter_id).maybeSingle()
+  ]);
+  if(!resFotos.error&&resFotos.data?.[0]?.image_path)ruta=resFotos.data[0].image_path;
+  if(!resPerfil.error&&resPerfil.data?.full_name)nombreAlbergue=String(resPerfil.data.full_name).trim();
+ }catch(error){console.warn('No se pudo completar la ficha de adopción:',error);}
+ if(chatAdopcionActivo?.id!==r.id||usuarioId!==cuenta||versionSesionPatitas!==sesion||
+    document.getElementById('adoptionChatPetCard')!==destino)return;
+ const nombre=p.name||'Mascota en adopción';
+ const url=ruta?urlFotoAdopcion(ruta):'';
+ const estadoPublicacion=({disponible:'Disponible',en_proceso:'En proceso',adoptado:'Adoptado'})[p.status]||p.status||'No disponible';
+ const estadoSolicitud=etiquetaEstadoSolicitud(r.status);
+ const datos=[`Albergue: ${nombreAlbergue||'Responsable de la publicación'}`,`Mascota: ${estadoPublicacion}`,`Solicitud: ${estadoSolicitud}`];
+ destino.innerHTML=`${fotoReferenciaChatPatitas(url,nombre,(p.species||'').toLowerCase()==='gato'?'🐱':'🐶')}
+  <span class="pet-chat-ref-body"><span class="pet-chat-ref-label">Esta conversación corresponde a esta adopción</span>
+  <strong>${escapeHtml(nombre)}</strong><span class="pet-chat-ref-detail">${datos.map(escapeHtml).join(' · ')}</span>
+  <span class="pet-chat-ref-id">Solicitud: ${escapeHtml(String(r.id).slice(0,8).toUpperCase())} · Publicación: ${escapeHtml(String(p.id).slice(0,8).toUpperCase())}</span></span>`;
+}
+
 function obtenerTituloChat(c) {
   const n = c.lost_pets?.pet_name;
   return n ? `Aviso de ${n}` : (c.lost_pet_id ? 'Aviso de mascota perdida' : 'Aviso eliminado');
@@ -3549,12 +3654,14 @@ async function abrirConversacion(conversacionId) {
     destino.innerHTML = `<section class="chat-shell">
       <div class="chat-header"><button type="button" class="btn light small" onclick="cargarConversaciones()">← Volver</button>
       <div><strong>${escapeHtml(obtenerTituloChat(c))}</strong><small>${escapeHtml(obtenerParticipante(c))}</small></div></div>
+      <div class="pet-chat-reference-card" id="lostChatPetCard" aria-live="polite"><span class="pet-chat-ref-label">Cargando datos del aviso…</span></div>
       <div class="chat-messages" id="chatMessages" role="log" aria-label="Mensajes de mascotas perdidas" aria-live="polite">Cargando mensajes...</div>
       <form class="chat-compose" onsubmit="enviarMensaje(event)">
       <textarea id="chatTexto" maxlength="2000" rows="2" enterkeyhint="send" required onkeydown="manejarEnterChat(event)" placeholder="Escribe tu mensaje..."></textarea>
       <button class="btn" type="submit">Enviar</button></form>
       <p class="chat-hint">Enter para enviar · Shift + Enter para salto de línea. Por tu seguridad, evita compartir datos personales hasta verificar con quién conversas.</p></section>`;
     enfocarConversacionPatitas(true);
+    cargarFichaChatPerdidasPatitas(c);
     await cargarMensajes();
     iniciarActualizacionChat();
   } catch (error) {
