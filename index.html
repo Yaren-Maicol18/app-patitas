@@ -389,6 +389,131 @@ body.patitas-booting .startup-screen{display:flex}
 .adoption-filter-summary{color:var(--muted);font-size:12px;margin:0}
 .adoption-filter-empty{padding:22px 14px;text-align:center;border:1px dashed var(--line);border-radius:15px;background:#fff}
 @media(max-width:540px){.adoption-request-toolbar{align-items:stretch}.adoption-request-filter,.adoption-request-filter select{width:100%}}
+
+/* PATITAS · Conversaciones cómodas sin desplazar toda la página.
+   El encabezado y el cuadro de escritura permanecen visibles; solo se desplazan los mensajes.
+   Se activa al abrir un chat de mascotas perdidas o de negocios PET. */
+.dashboard.chat-focus{
+  height:calc(100dvh - 72px);
+  min-height:0;
+  overflow:hidden;
+}
+.dashboard.chat-focus .dash-main{
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  min-width:0;
+  height:100%;
+  overflow:hidden;
+  padding:12px 22px;
+}
+.dashboard.chat-focus .dash-main > .welcome,
+.dashboard.chat-focus .dash-main > .chat-intro{display:none}
+.dashboard.chat-focus #chatView{
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  min-height:0;
+  min-width:0;
+}
+.dashboard.chat-focus #chatView > .chat-shell{
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  min-height:0;
+  min-width:0;
+  height:100%;
+  box-shadow:0 5px 20px #8c551214;
+}
+.dashboard.chat-focus .chat-header,
+.dashboard.chat-focus .chat-compose,
+.dashboard.chat-focus .business-chat-label,
+.dashboard.chat-focus .chat-hint{flex-shrink:0}
+.dashboard.chat-focus .chat-messages{
+  flex:1 1 auto;
+  min-height:0;
+  height:auto;
+  max-height:none;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+.dashboard.chat-focus .business-chat-label{
+  margin:0;
+  border-radius:0;
+  padding:9px 13px;
+}
+.dashboard.chat-focus .chat-header{padding:12px 14px}
+.dashboard.chat-focus .chat-compose{padding:10px 12px}
+.dashboard.chat-focus .chat-compose textarea{resize:none;min-height:45px;max-height:90px}
+.dashboard.chat-focus .chat-hint{padding:0 12px 8px;font-size:11px}
+/* Entre móvil y escritorio, el menú pasa a ser horizontal. */
+@media(min-width:541px) and (max-width:850px){
+  .dashboard.chat-focus{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr);
+  }
+  .dashboard.chat-focus .sidebar{max-height:76px;overflow-y:auto}
+  .dashboard.chat-focus .dash-main{padding:10px 14px}
+}
+/* En celular dejamos libre la barra de navegación inferior. */
+@media(max-width:540px){
+  .dashboard.chat-focus{height:calc(100dvh - 68px - 77px)}
+  .dashboard.chat-focus .dash-main{padding:7px 8px;max-width:100%}
+  .dashboard.chat-focus .chat-header{padding:9px 10px;gap:8px}
+  .dashboard.chat-focus .chat-header strong{font-size:14px}
+  .dashboard.chat-focus .chat-header small{font-size:11px}
+  .dashboard.chat-focus .business-chat-label{padding:7px 10px;font-size:11px;line-height:1.35}
+  .dashboard.chat-focus .chat-messages{padding:10px}
+  .dashboard.chat-focus .chat-compose{padding:8px;gap:6px}
+  .dashboard.chat-focus .chat-compose button{padding:10px 11px}
+  .dashboard.chat-focus .chat-hint{padding:0 9px 5px;font-size:10px}
+}
+/* Las adopciones utilizan una ventana; se aplica el mismo esquema flexible. */
+.modal.adoption-chat-modal{
+  width:min(620px,100%);
+  height:min(735px,calc(100dvh - 28px));
+  max-height:calc(100dvh - 28px);
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  padding:18px;
+}
+.adoption-chat-modal > .modal-head,
+.adoption-chat-modal > .adoption-chat-caption,
+.adoption-chat-modal > .chat-hint,
+.adoption-chat-modal > .adoption-chat-error{flex-shrink:0}
+.adoption-chat-modal > .chat-shell{
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  min-height:0;
+  overflow:hidden;
+}
+.adoption-chat-modal .chat-messages{
+  flex:1 1 auto;
+  min-height:0;
+  height:auto;
+  max-height:none;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+.adoption-chat-modal .chat-compose{flex-shrink:0}
+.adoption-chat-modal .chat-compose textarea{resize:none;max-height:90px}
+.adoption-chat-modal > .chat-hint{padding:6px 1px 0}
+.adoption-chat-modal > .adoption-chat-error{margin-top:6px;max-height:65px;overflow:auto}
+@media(max-width:540px){
+  .modal.adoption-chat-modal{height:calc(100dvh - 16px);max-height:calc(100dvh - 16px);padding:13px}
+  .adoption-chat-modal .chat-messages{min-height:0;height:auto;padding:10px}
+  .adoption-chat-modal .chat-compose{padding:8px;gap:6px}
+  .adoption-chat-modal .chat-compose button{padding:10px 11px}
+  .adoption-chat-modal .adoption-chat-caption{margin:6px 0 8px;font-size:11px}
+  .adoption-chat-modal > .chat-hint{font-size:10px;padding-top:5px}
+}
+@media(max-height:490px){
+  .adoption-chat-modal .adoption-chat-caption{line-height:1.25;margin:3px 0 6px}
+  .adoption-chat-modal .modal-head h2{font-size:16px}
+}
+
 </style>
 </head>
 <body class="patitas-booting">
@@ -1065,8 +1190,17 @@ function portadaPatitas() {
   <div class="pet-list home-pet-list">${mias.length?mias.slice(0,2).map(p=>petTile(p.emoji,p.name,p.kind,p.status,false,p.foto,p.id,p.owner_id)).join(''):'<div class="empty panel">Aún no tienes mascotas registradas. <button class="btn small" onclick="openCreate()">Agregar mascota</button></div>'}</div>
   <div class="shortcut-panel"><button onclick="navigate('Mensajes')">💬 Mis mensajes <span class="chat-unread-badge hidden" data-unread-count></span><span>›</span></button><button onclick="navigate('Mis solicitudes')">📩 Mis solicitudes de adopción <span class="chat-unread-badge hidden" data-adoption-chat-total></span><span>›</span></button><button onclick="navigate('Perdidas')">🔎 Mascotas perdidas y encontradas <span>›</span></button><button onclick="navigate('Eventos')">📅 Eventos y campañas <span>›</span></button><button onclick="navigate('Donaciones')">🎁 Solicitudes de ayuda <span>›</span></button></div>`;
 }
-function navigate(page){activePage=page.toLowerCase();if(activePage!=='mensajes'){conversacionActivaId=null;consultaNegocioActivaId=null;detenerConsultasNegocioPolling();}renderNav();renderPage();window.scrollTo({top:0,left:0,behavior:'instant'});if(activePage==='perdidas')cargarAvisos();if(activePage==='eventos'||activePage==='campañas')cargarEventos();if(activePage==='donaciones')cargarDonaciones();if(esPaginaCatalogo())cargarCatalogo();if(activePage==='mensajes')cargarBandejaMensajesPatitas();if(['adopciones','rescatados','solicitudes','mis solicitudes'].includes(activePage))cargarAdopciones();}
-function renderPage(){const root=document.getElementById('dashContent');let title=activePage==='inicio'?'¡Bienvenido, '+escapeHtml(currentUser)+'!':capitalize(activePage);let sub=currentRole==='owner'?'Todo lo que necesitas para cuidar a tus mascotas.':currentRole==='shelter'?'Administra tus publicaciones y conecta con familias adoptantes.':'Administra tu negocio y llega a más petlovers.';
+function enfocarConversacionPatitas(activar){
+  const panel=document.getElementById('dashboardView');
+  if(!panel)return;
+  panel.classList.toggle('chat-focus',Boolean(activar));
+  if(activar){
+    // Evita recuperar una posición de desplazamiento antigua al abrir el chat.
+    window.scrollTo({top:0,left:0,behavior:'instant'});
+  }
+}
+function navigate(page){enfocarConversacionPatitas(false);activePage=page.toLowerCase();if(activePage!=='mensajes'){conversacionActivaId=null;consultaNegocioActivaId=null;detenerConsultasNegocioPolling();}renderNav();renderPage();window.scrollTo({top:0,left:0,behavior:'instant'});if(activePage==='perdidas')cargarAvisos();if(activePage==='eventos'||activePage==='campañas')cargarEventos();if(activePage==='donaciones')cargarDonaciones();if(esPaginaCatalogo())cargarCatalogo();if(activePage==='mensajes')cargarBandejaMensajesPatitas();if(['adopciones','rescatados','solicitudes','mis solicitudes'].includes(activePage))cargarAdopciones();}
+function renderPage(){enfocarConversacionPatitas(false);const root=document.getElementById('dashContent');let title=activePage==='inicio'?'¡Bienvenido, '+escapeHtml(currentUser)+'!':capitalize(activePage);let sub=currentRole==='owner'?'Todo lo que necesitas para cuidar a tus mascotas.':currentRole==='shelter'?'Administra tus publicaciones y conecta con familias adoptantes.':'Administra tu negocio y llega a más petlovers.';
 let html=activePage==='inicio'?'':`<div class="welcome"><div><div class="eyebrow">${roleNames[currentRole]}</div><h1>${title}</h1><div class="muted">${sub}</div></div>${activePage==='mis mascotas'||activePage==='mascotas'?'<button class="btn" onclick="openCreate()">＋ Agregar mascota</button>':''}</div>`;
 if(activePage==='inicio'){
  html+=portadaPatitas();
@@ -1867,7 +2001,7 @@ async function abrirChatAdopcion(id){
       <div class="modal adoption-chat-modal" role="dialog" aria-modal="true" aria-labelledby="adoptionChatTitle">
         <div class="modal-head"><h2 id="adoptionChatTitle">💬 Adopción de ${escapeHtml(p.name)}</h2><button type="button" class="close" onclick="closeModal()" aria-label="Cerrar conversación">✕</button></div>
         <p class="adoption-chat-caption">Chat privado entre el albergue y el solicitante. Confirmen requisitos, visitas y entrega. Evita compartir información financiera o enviar pagos por aquí.</p>
-        <div class="chat-shell"><div class="chat-messages" id="adoptionChatMessages" aria-live="polite">Cargando mensajes...</div>
+        <div class="chat-shell"><div class="chat-messages" id="adoptionChatMessages" role="log" aria-label="Mensajes de adopción" aria-live="polite">Cargando mensajes...</div>
         ${puedeEnviar?`<form class="chat-compose" onsubmit="enviarChatAdopcion(event)"><textarea id="adoptionChatTexto" rows="2" maxlength="2000" required enterkeyhint="send" onkeydown="manejarEnterChat(event)" placeholder="Escribe un mensaje..."></textarea><button type="submit" class="btn">Enviar</button></form>`:'<p class="chat-hint">Este chat está cerrado para nuevos mensajes. Puedes consultar su historial.</p>'}
         </div><p class="chat-hint">Enter para enviar · Shift + Enter para salto de línea.</p>
         <p class="adoption-chat-error hidden" role="alert" id="adoptionChatError"></p>
@@ -3277,6 +3411,7 @@ async function cargarConversaciones() {
   const destino = document.getElementById('chatView');
   if (!destino) return;
   conversacionActivaId = null;
+  enfocarConversacionPatitas(false);
   destino.innerHTML = '<div class="panel empty">Cargando conversaciones...</div>';
   try {
     if (!usuarioId) throw new Error('Debes iniciar sesión.');
@@ -3386,11 +3521,12 @@ async function abrirConversacion(conversacionId) {
     destino.innerHTML = `<section class="chat-shell">
       <div class="chat-header"><button type="button" class="btn light small" onclick="cargarConversaciones()">← Volver</button>
       <div><strong>${escapeHtml(obtenerTituloChat(c))}</strong><small>${escapeHtml(obtenerParticipante(c))}</small></div></div>
-      <div class="chat-messages" id="chatMessages" aria-live="polite">Cargando mensajes...</div>
+      <div class="chat-messages" id="chatMessages" role="log" aria-label="Mensajes de mascotas perdidas" aria-live="polite">Cargando mensajes...</div>
       <form class="chat-compose" onsubmit="enviarMensaje(event)">
       <textarea id="chatTexto" maxlength="2000" rows="2" enterkeyhint="send" required onkeydown="manejarEnterChat(event)" placeholder="Escribe tu mensaje..."></textarea>
       <button class="btn" type="submit">Enviar</button></form>
       <p class="chat-hint">Enter para enviar · Shift + Enter para salto de línea. Por tu seguridad, evita compartir datos personales hasta verificar con quién conversas.</p></section>`;
+    enfocarConversacionPatitas(true);
     await cargarMensajes();
     iniciarActualizacionChat();
   } catch (error) {
@@ -3523,6 +3659,7 @@ function seleccionarMensajesPatitas(modo){
   consultaNegocioActivaId=null;
   conversacionActivaId=null;
   detenerConsultasNegocioPolling();
+  enfocarConversacionPatitas(false);
   renderPage();
   cargarBandejaMensajesPatitas();
 }
@@ -3563,6 +3700,7 @@ async function cargarConsultasNegocio(silencioso=false){
   if(activePage!=='mensajes'||modoMensajesPatitas!=='negocios'||consultaNegocioActivaId||consultaNegocioCargando)return;
   const destino=document.getElementById('chatView');if(!destino)return;
   consultaNegocioCargando=true;
+  enfocarConversacionPatitas(false);
   if(!silencioso)destino.innerHTML='<div class="panel empty">Cargando consultas...</div>';
   try{
     const {data,error}=await supabaseClient.from('business_inquiries')
@@ -3599,11 +3737,12 @@ async function abrirConsultaNegocio(id){
     destino.innerHTML=`<section class="chat-shell"><div class="chat-header"><button class="btn light small" type="button" onclick="volverConsultasNegocio()">← Volver</button>
        <div><strong>🛍️ ${escapeHtml(c.listing_name)}</strong><small>${c.business_id===usuarioId?'Conversación con cliente':'Conversación con negocio PET'}</small></div></div>
        <div class="business-chat-label">Este chat sirve para consultar disponibilidad, precio, entrega y condiciones. Patitas no procesa compras ni pagos. Evita enviar información financiera.</div>
-       <div class="chat-messages" id="businessChatMessages" aria-live="polite">Cargando mensajes...</div>
+       <div class="chat-messages" id="businessChatMessages" role="log" aria-label="Mensajes con negocio PET" aria-live="polite">Cargando mensajes...</div>
        <form class="chat-compose" onsubmit="enviarMensajeNegocio(event)">
          <textarea id="businessChatTexto" maxlength="1500" rows="2" enterkeyhint="send" required onkeydown="manejarEnterChat(event)" placeholder="Escribe tu consulta sobre el producto o servicio..."></textarea>
          <button type="submit" class="btn">Enviar</button>
        </form><p class="chat-hint">Enter para enviar · Shift + Enter para salto de línea.</p></section>`;
+    enfocarConversacionPatitas(true);
     await cargarMensajesNegocio();
     iniciarConsultasNegocioPolling();
   }catch(err){
