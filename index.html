@@ -390,6 +390,34 @@ body.patitas-booting .startup-screen{display:flex}
 .adoption-filter-empty{padding:22px 14px;text-align:center;border:1px dashed var(--line);border-radius:15px;background:#fff}
 @media(max-width:540px){.adoption-request-toolbar{align-items:stretch}.adoption-request-filter,.adoption-request-filter select{width:100%}}
 
+/* Patitas · Identificación inequívoca de la publicación consultada en negocios PET. */
+.business-chat-product-card{
+ display:flex;align-items:center;gap:11px;min-width:0;min-height:72px;
+ padding:9px 13px;border-bottom:1px solid var(--line);background:#fffdfa;
+}
+.business-chat-product-photo{
+ width:58px;height:58px;flex:0 0 58px;border-radius:11px;object-fit:contain;
+ background:#fff2e4;border:1px solid #f1dfc9;
+}
+.business-chat-product-placeholder{
+ display:flex;align-items:center;justify-content:center;font-size:24px;
+}
+.business-chat-product-text{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.business-chat-product-caption{font-size:11px;color:#8b5b33;font-weight:700}
+.business-chat-product-text strong{font-size:14px;color:var(--ink);overflow-wrap:anywhere}
+.business-chat-product-details{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--muted)}
+.business-chat-product-details span{overflow-wrap:anywhere}
+.business-chat-product-ref{font-size:10px;color:#777;letter-spacing:.02em}
+.dashboard.chat-focus .business-chat-product-card{flex-shrink:0}
+@media(max-width:540px){
+ .business-chat-product-card{padding:7px 9px;gap:8px;min-height:62px}
+ .business-chat-product-photo{width:46px;height:46px;flex-basis:46px}
+ .business-chat-product-caption{font-size:10px}
+ .business-chat-product-text strong{font-size:12px}
+ .business-chat-product-details{font-size:10px;gap:3px 7px}
+ .business-chat-product-ref{font-size:9px}
+}
+
 /* PATITAS · Conversaciones cómodas sin desplazar toda la página.
    El encabezado y el cuadro de escritura permanecen visibles; solo se desplazan los mensajes.
    Se activa al abrir un chat de mascotas perdidas o de negocios PET. */
@@ -3719,6 +3747,54 @@ async function cargarConsultasNegocio(silencioso=false){
     else console.warn('No se actualizaron las consultas:',err);
   }finally{consultaNegocioCargando=false;}
 }
+// Cada consulta comercial conserva el listing_id real; no se identifica solo por el título.
+// Si la ficha está oculta o eliminada, se conserva la referencia sin inventar detalles.
+async function cargarFichaConsultaNegocio(c){
+ const destino=document.getElementById('businessChatProductCard');
+ if(!destino||!c?.id)return;
+ const idPublicacion=String(c.listing_id||'');
+ const referencia=idPublicacion?idPublicacion.slice(0,8).toUpperCase():'NO DISPONIBLE';
+ let ficha=null,nombreNegocio='';
+ try{
+  if(idPublicacion){
+   const {data,error}=await supabaseClient.from('business_listings')
+    .select('id,kind,name,category,location,price,image_path,status')
+    .eq('id',idPublicacion).maybeSingle();
+   if(error)console.warn('No se pudo consultar la ficha del producto o servicio:',error);
+   else ficha=data;
+  }
+  // El nombre público es opcional: puede no ser legible según la política RLS.
+  if(c.business_id){
+   const {data,error}=await supabaseClient.from('profiles')
+    .select('full_name').eq('id',c.business_id).maybeSingle();
+   if(!error&&data?.full_name)nombreNegocio=String(data.full_name).trim();
+  }
+ }catch(error){console.warn('Ficha de publicación no disponible:',error);}
+ // No modificar un chat diferente si el usuario navegó mientras cargaba la ficha.
+ if(consultaNegocioActivaId!==c.id||document.getElementById('businessChatProductCard')!==destino)return;
+ let html='';
+ if(ficha){
+  const foto=imagenCatalogo(ficha);
+  const fotoHtml=foto?`<img class="business-chat-product-photo" src="${escapeAttr(foto)}" alt="Foto de ${escapeAttr(ficha.name||'la publicación')}" onerror="this.style.display='none'">`
+   :'<span class="business-chat-product-photo business-chat-product-placeholder" aria-hidden="true">🛍️</span>';
+  const tipo=ficha.kind==='servicio'?'Servicio':'Producto';
+  const precio=Number(ficha.price);
+  html=`${fotoHtml}<div class="business-chat-product-text">
+   <span class="business-chat-product-caption">Estás consultando esta publicación</span>
+   <strong>${escapeHtml(ficha.name||c.listing_name||'Publicación')}</strong>
+   <div class="business-chat-product-details"><span>${escapeHtml(tipo)}</span>${Number.isFinite(precio)?`<span>Precio: S/ ${precio.toFixed(2)}</span>`:''}${ficha.location?`<span>Zona: ${escapeHtml(ficha.location)}</span>`:''}</div>
+   ${nombreNegocio?`<span class="business-chat-product-ref">Negocio: ${escapeHtml(nombreNegocio)}</span>`:''}
+   <span class="business-chat-product-ref">Referencia de publicación: ${escapeHtml(referencia)}${ficha.status==='oculto'?' · Actualmente oculta':''}</span>
+  </div>`;
+ }else{
+  html=`<span class="business-chat-product-photo business-chat-product-placeholder" aria-hidden="true">🛍️</span>
+   <div class="business-chat-product-text"><span class="business-chat-product-caption">Consulta asociada a una publicación específica</span>
+   <strong>${escapeHtml(c.listing_name||'Publicación')}</strong>
+   <span class="business-chat-product-details">La ficha ya no está disponible en el catálogo. Los mensajes de este chat siguen asociados a la referencia original.</span>
+   <span class="business-chat-product-ref">Referencia de publicación: ${escapeHtml(referencia)}</span></div>`;
+ }
+ destino.innerHTML=html;
+}
 async function abrirConsultaNegocio(id){
   if(activePage!=='mensajes'||modoMensajesPatitas!=='negocios'){
     modoMensajesPatitas='negocios';consultaNegocioActivaId=id;
@@ -3731,11 +3807,12 @@ async function abrirConsultaNegocio(id){
   destino.innerHTML='<div class="panel empty">Abriendo consulta...</div>';
   try{
     const {data:c,error}=await supabaseClient.from('business_inquiries')
-      .select('id,listing_name,buyer_id,business_id').eq('id',id).single();
+      .select('id,listing_id,listing_name,buyer_id,business_id').eq('id',id).single();
     if(error||!c)throw error||Error('Consulta no disponible.');
     if(activePage!=='mensajes'||modoMensajesPatitas!=='negocios'||consultaNegocioActivaId!==id)return;
     destino.innerHTML=`<section class="chat-shell"><div class="chat-header"><button class="btn light small" type="button" onclick="volverConsultasNegocio()">← Volver</button>
        <div><strong>🛍️ ${escapeHtml(c.listing_name)}</strong><small>${c.business_id===usuarioId?'Conversación con cliente':'Conversación con negocio PET'}</small></div></div>
+       <div class="business-chat-product-card" id="businessChatProductCard" aria-label="Datos de la publicación consultada" aria-live="polite"><span class="business-chat-product-caption">Cargando ficha de la publicación…</span></div>
        <div class="business-chat-label">Este chat sirve para consultar disponibilidad, precio, entrega y condiciones. Patitas no procesa compras ni pagos. Evita enviar información financiera.</div>
        <div class="chat-messages" id="businessChatMessages" role="log" aria-label="Mensajes con negocio PET" aria-live="polite">Cargando mensajes...</div>
        <form class="chat-compose" onsubmit="enviarMensajeNegocio(event)">
@@ -3743,6 +3820,7 @@ async function abrirConsultaNegocio(id){
          <button type="submit" class="btn">Enviar</button>
        </form><p class="chat-hint">Enter para enviar · Shift + Enter para salto de línea.</p></section>`;
     enfocarConversacionPatitas(true);
+    cargarFichaConsultaNegocio(c);
     await cargarMensajesNegocio();
     iniciarConsultasNegocioPolling();
   }catch(err){
