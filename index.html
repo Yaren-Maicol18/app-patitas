@@ -120,6 +120,13 @@ html{scroll-padding-top:88px}
 .chat-bubble{padding:11px 13px;border-radius:16px;max-width:85%;background:white;border:1px solid #e9ddce;overflow-wrap:anywhere;align-self:flex-start}
 .chat-bubble.mine{background:#ffe7c7;border-color:#ffd5a2;align-self:flex-end}
 .chat-bubble p{margin:0 0 4px;white-space:pre-wrap;line-height:1.42;font-size:14px}.chat-bubble small{display:block;color:#78838a;text-align:right;font-size:10px}
+/* Mensajes retirados sin borrar el historial o los mensajes de otra persona. */
+.chat-bubble p.chat-deleted-text{color:#77828a;font-style:italic;font-size:13px}
+.chat-message-delete{display:block;margin:5px 0 0 auto;padding:4px 7px;border:1px solid #edc6b5;
+ border-radius:8px;background:transparent;color:#a63f2c;font-size:11px;font-weight:750;cursor:pointer}
+.chat-message-delete:hover,.chat-message-delete:focus-visible{background:#fff2e8;outline-offset:2px}
+.chat-message-delete:disabled{opacity:.6;cursor:wait}
+
 .chat-compose{padding:12px;display:flex;gap:9px;align-items:end;border-top:1px solid var(--line)}
 .chat-compose textarea{flex:1;min-width:0;resize:vertical;max-height:110px;min-height:46px;border-radius:12px;padding:11px;border:1px solid #e9ddce;font-size:16px}
 .chat-compose button{min-height:46px}.chat-hint{font-size:12px;color:var(--muted);padding:0 14px 14px;margin:0}
@@ -1985,6 +1992,42 @@ async function enviarSolicitudAdopcion(event,id){
  }catch(error){alert('No se pudo enviar la solicitud: '+error.message);}finally{if(boton)boton.disabled=false;}
 }
 
+// Mensajes propios: eliminación reversible visualmente solo como marca, no como texto.
+// La base de datos verifica nuevamente la identidad del autor antes de sustituir el contenido.
+function cuerpoMensajeChatPatitas(m){
+ return m.deleted_at?'<p class="chat-deleted-text">🚫 Mensaje eliminado</p>':`<p>${escapeHtml(m.content)}</p>`;
+}
+function botonEliminarMensajeChatPatitas(m,tipo,chatId){
+ if(m.deleted_at||m.sender_id!==usuarioId)return '';
+ return `<button type="button" class="chat-message-delete" onclick="eliminarMensajePropioPatitas('${tipo}','${escapeAttr(m.id)}','${escapeAttr(chatId)}')" aria-label="Eliminar mi mensaje para todos" title="Eliminar para todos">🗑 Eliminar</button>`;
+}
+async function eliminarMensajePropioPatitas(tipo,mensajeId,chatId){
+ const tipos=['mascotas','negocios','adopcion'];
+ if(!usuarioId||!tipos.includes(tipo)||!mensajeId||!chatId)return;
+ const chatSigueAbierto=()=>tipo==='mascotas'
+   ? activePage==='mensajes'&&modoMensajesPatitas==='mascotas'&&conversacionActivaId===chatId
+   : tipo==='negocios'
+     ? activePage==='mensajes'&&modoMensajesPatitas==='negocios'&&consultaNegocioActivaId===chatId
+     : chatAdopcionActivo?.id===chatId;
+ if(!chatSigueAbierto())return;
+ if(!confirm('¿Eliminar este mensaje para ambas personas?\n\nEl texto será reemplazado por «Mensaje eliminado». No se puede deshacer.'))return;
+ const cuenta=usuarioId,sesion=versionSesionPatitas;
+ try{
+  const {data,error}=await supabaseClient.rpc('patitas_eliminar_mensaje_propio',{
+   p_tipo:tipo,p_mensaje_id:mensajeId
+  });
+  if(error)throw error;
+  if(!data)throw Error('No se pudo eliminar. Solo puedes eliminar mensajes enviados por ti.');
+  if(cuenta!==usuarioId||sesion!==versionSesionPatitas||!chatSigueAbierto())return;
+  if(tipo==='mascotas'){await cargarMensajes();consultarNotificacionesChat();}
+  else if(tipo==='negocios'){await cargarMensajesNegocio();consultarNotificacionesNegocio();}
+  else {await cargarChatAdopcion();consultarNoLeidosChatAdopcion();}
+  toast('Mensaje eliminado para ambos participantes.');
+ }catch(error){
+  if(cuenta===usuarioId&&sesion===versionSesionPatitas)alert('No se pudo eliminar el mensaje: '+error.message);
+ }
+}
+
 // ===== CHAT PRIVADO DE ADOPCIONES =====
 // Cada solicitud es una conversación independiente; RLS restringe lectura y escritura.
 // Solo hay mensajes entre el solicitante y el albergue, sin chats públicos ni pagos.
@@ -2003,7 +2046,7 @@ async function consultarNoLeidosChatAdopcion(){
   try{
     const {count,error}=await supabaseClient.from('adoption_chat_messages')
       .select('id',{count:'exact',head:true})
-      .neq('sender_id',cuenta).is('read_at',null);
+      .neq('sender_id',cuenta).is('read_at',null).is('deleted_at',null);
     if(error)throw error;
     if(cuenta!==usuarioId||sesion!==versionSesionPatitas)return;
     mensajesAdopcionNoLeidos=count||0;
@@ -2034,7 +2077,7 @@ async function cargarNoLeidosAdopcion(ids){
     const resultados=await Promise.all(ids.map(async id=>{
       const {count,error}=await supabaseClient.from('adoption_chat_messages')
         .select('id',{head:true,count:'exact'}).eq('request_id',id)
-        .neq('sender_id',cuenta).is('read_at',null);
+        .neq('sender_id',cuenta).is('read_at',null).is('deleted_at',null);
       if(error)throw error;
       return [id,count||0];
     }));
@@ -2093,7 +2136,7 @@ async function cargarChatAdopcion(silencioso=false,conservarPosicion=false){
   const cuenta=usuarioId,sesion=versionSesionPatitas;
   try{
     const {data,error}=await supabaseClient.from('adoption_chat_messages')
-      .select('id,sender_id,content,created_at,read_at').eq('request_id',id)
+      .select('id,sender_id,content,created_at,read_at,deleted_at').eq('request_id',id)
       .order('created_at',{ascending:false}).limit(limiteMensajesAdopcion+1);
     if(error)throw error;
     if(chatAdopcionActivo?.id!==id||cuenta!==usuarioId||sesion!==versionSesionPatitas||
@@ -2103,14 +2146,14 @@ async function cargarChatAdopcion(silencioso=false,conservarPosicion=false){
     const hayAntiguos=(data||[]).length>limiteMensajesAdopcion;
     const mensajes=(data||[]).slice(0,limiteMensajesAdopcion).reverse();
     const html=(hayAntiguos?'<div class="chat-hint"><button type="button" class="btn light small" onclick="cargarAnterioresChatAdopcion()">↑ Cargar 50 mensajes anteriores</button></div>':'')+
-      (mensajes.length?mensajes.map(m=>`<div class="chat-bubble ${m.sender_id===cuenta?'mine':''}"><p>${escapeHtml(m.content)}</p><small>${new Date(m.created_at).toLocaleString('es-PE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${m.sender_id===cuenta?` · ${m.read_at?'Leído ✓✓':'Enviado ✓'}`:''}</small></div>`).join(''):'<div class="empty">Todavía no hay mensajes. Inicia la conversación para coordinar la adopción.</div>');
+      (mensajes.length?mensajes.map(m=>`<div class="chat-bubble ${m.sender_id===cuenta?'mine':''}">${cuerpoMensajeChatPatitas(m)}<small>${new Date(m.created_at).toLocaleString('es-PE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${m.sender_id===cuenta&&!m.deleted_at?` · ${m.read_at?'Leído ✓✓':'Enviado ✓'}`:''}</small>${botonEliminarMensajeChatPatitas(m,'adopcion',id)}</div>`).join(''):'<div class="empty">Todavía no hay mensajes. Inicia la conversación para coordinar la adopción.</div>');
     if(destino.innerHTML!==html){
       destino.innerHTML=html;
       if(conservarPosicion)destino.scrollTop=scrollAntes+(destino.scrollHeight-alturaAntes);
       else if(!silencioso||cercaFinal)destino.scrollTop=destino.scrollHeight;
       else destino.scrollTop=scrollAntes;
     }
-    const pendientes=mensajes.filter(m=>m.sender_id!==cuenta&&!m.read_at).map(m=>m.id);
+    const pendientes=mensajes.filter(m=>m.sender_id!==cuenta&&!m.read_at&&!m.deleted_at).map(m=>m.id);
     if(pendientes.length){
       const {error:errLeidos}=await supabaseClient.from('adoption_chat_messages')
         .update({read_at:new Date().toISOString()}).eq('request_id',id)
@@ -3407,7 +3450,7 @@ async function consultarNotificacionesChat() {
           .select('id', {count:'exact',head:true})
           .eq('conversation_id',id)
           .neq('sender_id',usuarioConsultado)
-          .is('read_at',null);
+          .is('read_at',null).is('deleted_at',null);
         if (error) throw error;
         return [id,count || 0];
       }));
@@ -3425,7 +3468,7 @@ async function consultarNotificacionesChat() {
 }
 async function marcarMensajesLeidos(conversacionId, mensajes) {
   if (!usuarioId || activePage!=='mensajes' || conversacionActivaId!==conversacionId) return;
-  const pendientes = mensajes.filter(m => m.sender_id !== usuarioId && !m.read_at).map(m => m.id);
+  const pendientes = mensajes.filter(m => m.sender_id !== usuarioId && !m.read_at && !m.deleted_at).map(m => m.id);
   if (!pendientes.length) return;
   const usuarioActual = usuarioId;
   try {
@@ -3701,7 +3744,7 @@ async function cargarMensajes(silencioso = false, conservarPosicion = false) {
   try {
     // Pedimos un mensaje extra para detectar si hay mensajes más antiguos.
     const {data,error} = await supabaseClient.from('messages')
-      .select('id,sender_id,content,created_at,read_at').eq('conversation_id',id)
+      .select('id,sender_id,content,created_at,read_at,deleted_at').eq('conversation_id',id)
       .order('created_at',{ascending:false}).limit(cantidad + 1);
     if (error) throw error;
     if (conversacionActivaId !== id || activePage !== 'mensajes' ||
@@ -3718,8 +3761,8 @@ async function cargarMensajes(silencioso = false, conservarPosicion = false) {
       ? '<div class="chat-hint"><button type="button" class="btn light small" onclick="cargarMensajesAnterioresMascotas()">↑ Cargar 50 mensajes anteriores</button></div>'
       : '';
     const nuevo = recientes.length
-      ? botonAnterior + recientes.map(m => `<div class="chat-bubble ${m.sender_id===usuarioId?'mine':''}"><p>${escapeHtml(m.content)}</p>
-      <small>${new Date(m.created_at).toLocaleString('es-PE', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${m.sender_id===usuarioId?` · <span class="chat-message-status">${m.read_at?'Leído ✓✓':'Enviado ✓'}</span>`:''}</small></div>`).join('')
+      ? botonAnterior + recientes.map(m => `<div class="chat-bubble ${m.sender_id===usuarioId?'mine':''}">${cuerpoMensajeChatPatitas(m)}
+      <small>${new Date(m.created_at).toLocaleString('es-PE', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${m.sender_id===usuarioId&&!m.deleted_at?` · <span class="chat-message-status">${m.read_at?'Leído ✓✓':'Enviado ✓'}</span>`:''}</small>${botonEliminarMensajeChatPatitas(m,'mascotas',id)}</div>`).join('')
       : '<div class="empty">Todavía no hay mensajes. ¡Escribe el primero!</div>';
     if (destino.innerHTML !== nuevo) {
       destino.innerHTML = nuevo;
@@ -3969,7 +4012,7 @@ async function cargarMensajesNegocio(silencioso=false, conservarPosicion=false){
   const cantidad=limiteMensajesNegocioPatitas;
   try{
     const {data,error}=await supabaseClient.from('business_inquiry_messages')
-      .select('id,sender_id,content,created_at,read_at').eq('inquiry_id',id)
+      .select('id,sender_id,content,created_at,read_at,deleted_at').eq('inquiry_id',id)
       .order('created_at',{ascending:false}).limit(cantidad + 1);
     if(error)throw error;
     if(consultaNegocioActivaId!==id||document.getElementById('businessChatMessages')!==destino||
@@ -3983,7 +4026,7 @@ async function cargarMensajesNegocio(silencioso=false, conservarPosicion=false){
     const botonAnterior=hayAnteriores
       ? '<div class="chat-hint"><button type="button" class="btn light small" onclick="cargarMensajesAnterioresNegocio()">↑ Cargar 50 mensajes anteriores</button></div>'
       : '';
-    const html=recientes.length?botonAnterior+recientes.map(m=>`<div class="chat-bubble ${m.sender_id===usuarioId?'mine':''}"><p>${escapeHtml(m.content)}</p><small>${m.sender_id===usuarioId?'Tú · ':'Negocio/cliente · '}${new Date(m.created_at).toLocaleString('es-PE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small></div>`).join('')
+    const html=recientes.length?botonAnterior+recientes.map(m=>`<div class="chat-bubble ${m.sender_id===usuarioId?'mine':''}">${cuerpoMensajeChatPatitas(m)}<small>${m.sender_id===usuarioId?'Tú · ':'Negocio/cliente · '}${new Date(m.created_at).toLocaleString('es-PE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small>${botonEliminarMensajeChatPatitas(m,'negocios',id)}</div>`).join('')
       :'<div class="empty">Todavía no hay mensajes. ¡Escribe tu primera consulta!</div>';
     if(destino.innerHTML!==html){
       destino.innerHTML=html;
@@ -4006,7 +4049,7 @@ async function cargarMensajesNegocio(silencioso=false, conservarPosicion=false){
 async function marcarConsultaNegocioLeida(id,mensajes){
   if(!usuarioId||document.hidden||activePage!=='mensajes'||
      modoMensajesPatitas!=='negocios'||consultaNegocioActivaId!==id)return;
-  const pendientes=mensajes.filter(m=>m.sender_id!==usuarioId&&!m.read_at).map(m=>m.id);
+  const pendientes=mensajes.filter(m=>m.sender_id!==usuarioId&&!m.read_at&&!m.deleted_at).map(m=>m.id);
   if(!pendientes.length)return;
   const usuarioActual=usuarioId;
   try{
