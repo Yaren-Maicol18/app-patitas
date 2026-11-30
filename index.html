@@ -817,6 +817,11 @@ let notificacionesNegocioConsultando = false;
 let notificacionesAdopcionPendientes = 0;
 let notificacionesAdopcionConsultando = false;
 let publicacionesAdopcion = [];
+// Evita respuestas antiguas y refrescos visuales innecesarios.
+let secuenciaAdopcionesPatitas = 0;
+let firmaRenderAdopcionesPatitas = '';
+let temporizadorActualizacionAdopcionesPatitas = null;
+let ultimaActualizacionAdopcionesPatitas = 0;
 let solicitudesAdopcion = [];
 // Cada cuenta conserva su filtro mientras navega; se reinicia al cerrar sesión.
 let filtrosSolicitudesPatitas = {'solicitudes':'todas','mis solicitudes':'todas'};
@@ -900,6 +905,9 @@ function limpiarCuentaPatitas(){
   mensajesAdopcionNoLeidos=0;
   conteoAdopcionConsultando=false;
   versionSesionPatitas++;
+  secuenciaAdopcionesPatitas++;
+  firmaRenderAdopcionesPatitas='';
+  if(temporizadorActualizacionAdopcionesPatitas){clearTimeout(temporizadorActualizacionAdopcionesPatitas);temporizadorActualizacionAdopcionesPatitas=null;}
   detenerCatalogoTiempoReal();
   detenerConsultasNegocioPolling();
   if(chatPollingId){clearInterval(chatPollingId);chatPollingId=null;}
@@ -1751,11 +1759,11 @@ async function obtenerSolicitudesParaRescatadosPatitas(idsPublicaciones){
  }
  return registros;
 }
-async function cargarAdopciones(){
+async function cargarAdopciones(silencioso=false){
  const destino=document.getElementById('adoptionResults');
- const pagina=activePage,idUsuario=usuarioId,version=versionSesionPatitas;
+ const pagina=activePage,idUsuario=usuarioId,version=versionSesionPatitas,consulta=++secuenciaAdopcionesPatitas;
  if(!destino||!idUsuario)return;
- const vigente=()=>activePage===pagina&&usuarioId===idUsuario&&versionSesionPatitas===version&&document.getElementById('adoptionResults')===destino;
+ const vigente=()=>activePage===pagina&&usuarioId===idUsuario&&versionSesionPatitas===version&&consulta===secuenciaAdopcionesPatitas&&document.getElementById('adoptionResults')===destino;
  try{
   if(pagina==='adopciones'||pagina==='rescatados'){
    let consulta=supabaseClient.from('adoption_posts').select('*, adoption_photos(id,image_path,created_at,display_order)').order('created_at',{ascending:false});
@@ -1783,9 +1791,33 @@ async function cargarAdopciones(){
     prioridadesAdopcionesPatitas=resumen;
     publicaciones=ordenarPorAtencionAdopcionPatitas(publicaciones);
    }
+   // En una actualización automática no desmontar la galería si los datos siguen iguales.
+   // Así las flechas mantienen la foto que el visitante estaba mirando.
+   const firmaNueva=JSON.stringify({pagina,publicaciones,
+     prioridades:pagina==='rescatados'?prioridadesAdopcionesPatitas:{}});
+   if(silencioso&&destino.classList.contains('adoption-grid')&&
+      firmaRenderAdopcionesPatitas===firmaNueva)return;
+   const posiciones=new Map();
+   if(silencioso){
+     destino.querySelectorAll('[data-adoption-post-id]').forEach(tarjeta=>{
+       const carrusel=tarjeta.querySelector('[data-patitas-card-carousel]');
+       if(carrusel)posiciones.set(tarjeta.dataset.adoptionPostId,Number(carrusel.dataset.active||0));
+     });
+   }
    publicacionesAdopcion=publicaciones;
+   firmaRenderAdopcionesPatitas=firmaNueva;
    destino.className='adoption-grid';
    destino.innerHTML=publicaciones.length?publicaciones.map(tarjetaAdopcion).join(''):'<div class="panel empty">Aún no hay publicaciones de adopción.</div>';
+   if(silencioso&&posiciones.size){
+     destino.querySelectorAll('[data-adoption-post-id]').forEach(tarjeta=>{
+       const anterior=posiciones.get(tarjeta.dataset.adoptionPostId);
+       const carrusel=tarjeta.querySelector('[data-patitas-card-carousel]');
+       if(anterior!=null&&carrusel){
+         const cantidad=carrusel.querySelectorAll('[data-patitas-card-slide]').length;
+         if(cantidad>0)mostrarCarruselPatitas(carrusel,Math.min(anterior,cantidad-1));
+       }
+     });
+   }
   }else{
    const {data,error}=await supabaseClient.from('adoption_requests').select('id,adoption_id,applicant_id,message,status,created_at').order('created_at',{ascending:false});
    if(error)throw error;
@@ -1809,8 +1841,34 @@ async function cargarAdopciones(){
    titulosSolicitudesPantallaPatitas=titulos;
    mostrarSolicitudesFiltradasPatitas();
   }
- }catch(error){console.error('Error de adopciones:',error);if(document.getElementById('adoptionResults')===destino)destino.innerHTML='<p class="muted">No fue posible cargar las adopciones: '+escapeHtml(error.message)+'</p><button class="btn light small" onclick="cargarAdopciones()">Reintentar</button>';}
+ }catch(error){
+  if(!vigente())return;
+  console.error('Error de adopciones:',error);
+  // Si falla una comprobación en segundo plano, conservar las tarjetas ya visibles.
+  if(!silencioso&&document.getElementById('adoptionResults')===destino)
+    destino.innerHTML='<p class="muted">No fue posible cargar las adopciones: '+escapeHtml(error.message)+'</p><button class="btn light small" onclick="cargarAdopciones()">Reintentar</button>';
+ }
 }
+// Consultar fotos nuevas de otras cuentas sin pedir F5. No hay consultas si la pestaña
+// está oculta, el usuario está desconectado o existe una ventana modal abierta.
+function programarActualizacionAdopcionesPatitas(){
+ if(!usuarioId||!['adopciones','rescatados'].includes(activePage)||document.hidden||
+    document.getElementById('modalRoot')?.firstElementChild||
+    !document.getElementById('adoptionResults'))return;
+ if(temporizadorActualizacionAdopcionesPatitas||Date.now()-ultimaActualizacionAdopcionesPatitas<2500)return;
+ temporizadorActualizacionAdopcionesPatitas=setTimeout(()=>{
+   temporizadorActualizacionAdopcionesPatitas=null;
+   if(!usuarioId||!['adopciones','rescatados'].includes(activePage)||document.hidden||
+      document.getElementById('modalRoot')?.firstElementChild)return;
+   ultimaActualizacionAdopcionesPatitas=Date.now();
+   cargarAdopciones(true);
+ },300);
+}
+setInterval(programarActualizacionAdopcionesPatitas,25000);
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)programarActualizacionAdopcionesPatitas();
+});
+window.addEventListener('focus',programarActualizacionAdopcionesPatitas);
 function tarjetaAdopcion(p){
  const propia=usuarioId===p.shelter_id;
  const estado=etiquetaEstadoAdopcion(p.status);
@@ -1821,7 +1879,7 @@ function tarjetaAdopcion(p){
   :prioridad===2?`<p class="adoption-priority-note pending">📩 ${info.pendientes} solicitud${info.pendientes===1?'':'es'} pendiente${info.pendientes===1?'':'s'}</p>`
   :prioridad===1?'<p class="adoption-priority-note active">🤝 Adopción en proceso</p>':'';
  const clasePrioridad=prioridad===3?' adoption-priority-unread':prioridad===2?' adoption-priority-pending':'';
- return `<article class="adoption-card${clasePrioridad}">${vistaGaleriaAdopcion(p)}<div class="adoption-card-body"><span class="adoption-status${estClase}">${escapeHtml(estado)}</span>${nota}<h3>${escapeHtml(p.name)}</h3><p><strong>Especie:</strong> ${escapeHtml(p.species)}${p.breed?' · '+escapeHtml(p.breed):''}<br><strong>Edad:</strong> ${p.age===null?'No indicada':escapeHtml(p.age)+' años'}<br><strong>Lugar:</strong> ${escapeHtml(p.location)}</p>${p.description?'<p>'+escapeHtml(p.description)+'</p>':''}<div class="adoption-actions">${propia?`<button class="btn light small" onclick="abrirGaleriaPatitas('adopcion','${escapeAttr(p.id)}')">📷 Gestionar fotos</button><button class="btn light small" onclick="abrirPublicacionAdopcion('${escapeAttr(p.id)}')">Editar</button><button class="btn light small" onclick="navigate('Solicitudes')">Ver solicitudes</button>${p.status==='en_proceso'?`<button type="button" class="btn small" onclick="finalizarAdopcionPatitas('${escapeAttr(p.id)}')">✅ Finalizar adopción</button>`:''}<button class="btn small adoption-delete-btn" onclick="eliminarPublicacionAdopcion('${escapeAttr(p.id)}')">🗑️ Eliminar publicación</button>`:p.status==='disponible'?`<button class="btn small" onclick="abrirSolicitudAdopcion('${escapeAttr(p.id)}')">❤️ Solicitar adopción</button>`:''}</div></div></article>`;
+ return `<article class="adoption-card${clasePrioridad}" data-adoption-post-id="${escapeAttr(p.id)}">${vistaGaleriaAdopcion(p)}<div class="adoption-card-body"><span class="adoption-status${estClase}">${escapeHtml(estado)}</span>${nota}<h3>${escapeHtml(p.name)}</h3><p><strong>Especie:</strong> ${escapeHtml(p.species)}${p.breed?' · '+escapeHtml(p.breed):''}<br><strong>Edad:</strong> ${p.age===null?'No indicada':escapeHtml(p.age)+' años'}<br><strong>Lugar:</strong> ${escapeHtml(p.location)}</p>${p.description?'<p>'+escapeHtml(p.description)+'</p>':''}<div class="adoption-actions">${propia?`<button class="btn light small" onclick="abrirGaleriaPatitas('adopcion','${escapeAttr(p.id)}')">📷 Gestionar fotos</button><button class="btn light small" onclick="abrirPublicacionAdopcion('${escapeAttr(p.id)}')">Editar</button><button class="btn light small" onclick="navigate('Solicitudes')">Ver solicitudes</button>${p.status==='en_proceso'?`<button type="button" class="btn small" onclick="finalizarAdopcionPatitas('${escapeAttr(p.id)}')">✅ Finalizar adopción</button>`:''}<button class="btn small adoption-delete-btn" onclick="eliminarPublicacionAdopcion('${escapeAttr(p.id)}')">🗑️ Eliminar publicación</button>`:p.status==='disponible'?`<button class="btn small" onclick="abrirSolicitudAdopcion('${escapeAttr(p.id)}')">❤️ Solicitar adopción</button>`:''}</div></div></article>`;
 }
 function galeriaEditableAdopcion(p){
  const fotos=fotosDeAdopcion(p);
