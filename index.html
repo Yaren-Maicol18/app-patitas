@@ -868,7 +868,7 @@ async function cargarMascotas() {
       emoji: mascota.species.toLowerCase() === 'gato' ? '🐱' : '🐶',
       fotos: fotosOrdenadas,
       foto: fotosOrdenadas[0] || null,
-      status: mascota.status === 'disponible' ? 'Disponible' : mascota.status
+      status: mascota.status === 'disponible' ? 'Registrada' : mascota.status
     };
   });
   if (currentUser) {
