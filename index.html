@@ -908,7 +908,62 @@ a,button{-webkit-tap-highlight-color:transparent}}
 .guest-footnote{font-size:12px;line-height:1.55;color:#7f807d;margin:16px auto 0;max-width:370px}
 @media(max-width:540px){.guest-home{min-height:calc(100dvh - 62px);padding:14px 14px calc(16px + env(safe-area-inset-bottom))}
 .guest-welcome{border-radius:22px;padding:23px 17px}
-.guest-pets{font-size:51px}}</style>
+.guest-pets{font-size:51px}}
+/* PATITAS · Tarjetas verticales táctiles (móvil). Solo presentación.
+   Los eventos, carruseles, permisos y datos de Supabase no se modifican. */
+@media (max-width:767px){
+  /* Mis mascotas: imagen y carrusel arriba, información y acciones debajo. */
+  .pet-list,.adoption-grid,.lost-grid{grid-template-columns:minmax(0,1fr)}
+  .pet-card{display:flex;flex-direction:column;min-width:0;overflow:hidden}
+  .pet-card .pet-photo{width:100%;height:clamp(205px,58vw,270px);min-height:0;font-size:62px;background:#fff2e3}
+  .pet-card .pet-photo img{object-fit:contain}
+  .pet-card .pet-info{min-width:0;padding:16px}
+  .pet-card .pet-info h3{font-size:20px;line-height:1.3;margin:0 0 6px}
+  .pet-card .pet-info p{font-size:14px;line-height:1.55;margin:0 0 11px}
+  .pet-card .pet-info .btn{min-height:44px;font-size:13px}
+
+  /* Adoptar y Rescatados: imagen a todo el ancho, miniaturas, datos, botones. */
+  .adoption-card{display:flex;flex-direction:column;min-width:0;align-items:stretch}
+  .adoption-card .adoption-card-top{grid-column:auto;grid-row:auto;flex:none;width:100%;height:clamp(210px,60vw,280px);min-height:0;background:#fff1e2;font-size:62px}
+  .adoption-card .adoption-card-top img{object-fit:contain}
+  .adoption-card .adoption-photo-thumbs{grid-column:auto;grid-row:auto;align-self:stretch;width:100%;padding:9px 13px;gap:8px;overflow-x:auto;border-top:1px solid #f5e7d7;background:#fff}
+  .adoption-card .adoption-photo-thumbs button{min-width:50px;min-height:50px;display:grid;place-items:center}
+  .adoption-card .adoption-photo-thumbs img{width:49px;height:47px;object-fit:cover;border-radius:9px}
+  .adoption-card .adoption-card-body{grid-column:auto;grid-row:auto;min-width:0;padding:16px}
+  .adoption-card .adoption-card-body h3{font-size:20px;line-height:1.3;margin:8px 0}
+  .adoption-card .adoption-card-body p{font-size:14px;line-height:1.55;margin:8px 0;color:#5d6a79}
+  .adoption-card .adoption-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:14px}
+  .adoption-card .adoption-actions .btn{min-height:46px;padding:10px 9px;font-size:12px;line-height:1.3;border-radius:13px}
+  .adoption-card .adoption-actions .btn:only-child{grid-column:1/-1}
+  .adoption-card .patitas-card-carousel .patitas-carousel-arrow{width:40px;height:44px;border-radius:12px;font-size:25px}
+  .adoption-card .patitas-carousel-prev{left:9px}
+  .adoption-card .patitas-carousel-next{right:9px}
+  .adoption-card .patitas-card-carousel .patitas-carousel-indicator{font-size:11px;right:10px;bottom:9px;padding:5px 8px}
+  .adoption-card .patitas-card-carousel .patitas-carousel-dots{bottom:10px;gap:7px;padding:6px}
+  .adoption-card .patitas-card-carousel .patitas-carousel-dot{width:9px;height:9px;min-width:9px}
+
+  /* Mascotas perdidas: misma estructura que las publicaciones de adopción. */
+  .lost-card{display:flex;flex-direction:column;min-width:0;overflow:hidden}
+  .lost-card .lost-photo{flex:none;width:100%;height:clamp(210px,60vw,280px);min-height:0;font-size:62px;background:#fff1e2}
+  .lost-card .lost-photo img{object-fit:contain}
+  .lost-card .lost-body{min-width:0;padding:16px}
+  .lost-card .lost-body h3{font-size:20px;line-height:1.3;margin:8px 0}
+  .lost-card .lost-body p{font-size:14px;line-height:1.55;margin:8px 0}
+  .lost-card .lost-body .btn{min-height:46px;padding:10px 13px;margin:7px 6px 0 0;font-size:12px;border-radius:12px}
+  .lost-card .patitas-card-carousel .patitas-carousel-arrow{width:40px;height:44px;border-radius:12px;font-size:25px}
+  .lost-card .patitas-carousel-prev{left:9px}
+  .lost-card .patitas-carousel-next{right:9px}
+  .lost-card .patitas-card-carousel .patitas-carousel-indicator{font-size:11px;right:10px;bottom:9px;padding:5px 8px}
+  .lost-card .patitas-card-carousel .patitas-carousel-dots{display:flex;bottom:10px;gap:7px;padding:6px}
+  .adoption-status,.lost-tag,.pet-card .tag{font-size:12px;padding:7px 10px}
+}
+/* Pantalla móvil: el cierre de sesión queda en Mi perfil. En escritorio se conserva. */
+@media(max-width:767px){
+  #headerLogout{display:none!important}
+  .mobile-quick-actions{grid-template-columns:repeat(var(--quick-count,4),minmax(0,1fr))}
+  .dashboard .nav .nav-label{max-width:75px;line-height:1.18}
+}
+</style>
 </head>
 <body class="patitas-booting">
 <div class="startup-screen" id="startupScreen" role="status" aria-live="polite" aria-label="Patitas está comprobando tu sesión">
@@ -1529,7 +1584,7 @@ function opcionesPatitas() {
     {texto:'Inicio',pagina:'Inicio',icono:'⌂'},
     {texto:'Catálogo',pagina:'Productos y servicios',icono:'▣'},
     {texto:'Mensajes',pagina:'Mensajes',icono:'✉'},
-    {texto:'Perdidas',pagina:'Perdidas',icono:'🔎'},
+    {texto:'Reportar estado',pagina:'Perdidas',icono:'🔎'},
     {texto:'Perfil',pagina:'Mi perfil',icono:'♙'}
   ];
   return [
@@ -1551,18 +1606,20 @@ function abrirMenuExtra(){
     ? [['💬','Mis mensajes','Mensajes'],['📩','Mis solicitudes','Mis solicitudes'],['🔎','Mascotas perdidas','Perdidas'],['🎁','Donaciones','Donaciones'],['📅','Eventos','Eventos']]
     : currentRole==='shelter'
       ? [['💬','Mis mensajes','Mensajes'],['🔎','Mascotas perdidas','Perdidas'],['📩','Solicitudes de adopción','Solicitudes'],['🎁','Donaciones','Donaciones'],['📅','Eventos','Campañas']]
-      : [['💬','Mis mensajes','Mensajes'],['🔎','Mascotas perdidas','Perdidas'],['📅','Eventos','Eventos'],['🎁','Donaciones','Donaciones']];
+      : [['💬','Mis mensajes','Mensajes'],['🔎','Reportar estado','Perdidas'],['📅','Eventos','Eventos'],['🎁','Donaciones','Donaciones']];
   document.getElementById('modalRoot').innerHTML=`<div class="modal-backdrop" onclick="if(event.target===this)closeModal()"><div class="modal menu-modal"><div class="modal-head"><h2>Explora Patitas</h2><button class="close" onclick="closeModal()" aria-label="Cerrar">✕</button></div><div class="more-routes">${rutas.map(([ico,nombre,pagina])=>`<button type="button" onclick="closeModal();navigate('${pagina}')"><span>${ico}</span><strong>${nombre}</strong>${pagina==='Mensajes'?'<span class="chat-unread-badge hidden" data-unread-count></span>':''}${['Mis solicitudes','Solicitudes'].includes(pagina)?'<span class="chat-unread-badge hidden" data-adoption-chat-total></span>':''}<span>›</span></button>`).join('')}</div></div></div>`;
   actualizarIndicadoresChat();
 }
 function accesosMovilesPatitas(){
- const items=currentRole==='shelter'
-  ? [['🐾','Rescatados','Rescatados'],['📩','Solicitudes','Solicitudes'],['🔎','Perdidas','Perdidas'],['📅','Eventos','Campañas']]
-  :currentRole==='business'
-  ? [['🛍️','Catálogo','Productos y servicios'],['💬','Mensajes','Mensajes'],['🔎','Perdidas','Perdidas'],['📅','Eventos','Eventos']]
-  : [['🐾','Adoptar','Adopciones'],['🔎','Perdidas','Perdidas'],['🛍️','Productos','Servicios y productos'],['💬','Mensajes','Mensajes']];
- return `<section class="mobile-quick-actions" aria-label="Accesos rápidos">${items.map(([icono,nombre,pagina])=>`<button type="button" onclick="navigate('${pagina}')" aria-label="Abrir ${nombre}"><span class="quick-icon" aria-hidden="true">${icono}</span>${nombre}</button>`).join('')}</section>`;
+  // Accesos complementarios: no duplicamos las cinco rutas de la barra inferior.
+  const items=currentRole==='shelter'
+    ? [['💬','Mensajes','Mensajes'],['🔎','Mascotas perdidas','Perdidas'],['🎁','Donaciones','Donaciones']]
+    :currentRole==='business'
+    ? [['📅','Eventos','Eventos'],['🎁','Donaciones','Donaciones']]
+    : [['🔎','Pérdidas','Perdidas'],['💬','Mensajes','Mensajes'],['📩','Mis solicitudes','Mis solicitudes'],['📅','Eventos','Eventos']];
+  return `<section class="mobile-quick-actions" style="--quick-count:${items.length}" aria-label="Accesos rápidos">${items.map(([icono,nombre,pagina])=>`<button type="button" onclick="navigate('${pagina}')" aria-label="Abrir ${nombre}"><span class="quick-icon" aria-hidden="true">${icono}</span>${nombre}</button>`).join('')}</section>`;
 }
+
 function portadaPatitas() {
   const mias=pets.filter(p=>p.owner_id===usuarioId);
   const acceso=(cls,icono,titulo,subtexto,boton,destino,figura)=>`<article class="feature-banner ${cls}">
@@ -1574,7 +1631,7 @@ function portadaPatitas() {
    ${acceso('banner-gold','🎁','Donaciones','Recibe apoyo para los animales de tu refugio.','Ver donaciones','Donaciones','🥣 🦴')}
    ${acceso('banner-peach','📅','Eventos','Comparte campañas y actividades de tu albergue.','Ver eventos','Campañas','🐕 🎈')}
    </div><div class="shortcut-panel"><button onclick="navigate('Mensajes')">💬 Mis mensajes <span class="chat-unread-badge hidden" data-unread-count></span><span>›</span></button><button onclick="navigate('Solicitudes')">📩 Solicitudes recibidas <span class="chat-unread-badge hidden" data-adoption-chat-total></span><span>›</span></button><button onclick="navigate('Perdidas')">🔎 Mascotas perdidas y encontradas <span>›</span></button><button onclick="navigate('Donaciones')">🎁 Gestionar donaciones <span>›</span></button></div>`;
-  if(currentRole==='business')return `<section class="screen-intro"><span class="tiny-kicker">TU NEGOCIO TAMBIÉN AYUDA</span><h2>Pet Negocio</h2><p>Administra tu catálogo y conecta con la comunidad.</p></section>${accesosMovilesPatitas()}<div class="feature-stack">
+  if(currentRole==='business')return `<section class="screen-intro"><span class="tiny-kicker">TU NEGOCIO TAMBIÉN AYUDA</span><h2>Negocio PET</h2><p>Administra tu catálogo y conecta con la comunidad.</p></section>${accesosMovilesPatitas()}<div class="feature-stack">
     ${acceso('banner-orange','🛍️','Mi catálogo PET','Publica, edita y administra tus productos y servicios.','Ver mi catálogo','Productos y servicios','🥣 🧸')}
     ${acceso('banner-gold','🔎','Mascotas perdidas','Ayuda a encontrar mascotas de la comunidad.','Ver avisos','Perdidas','🐶 🐾')}
     ${acceso('banner-peach','📅','Eventos y campañas','Descubre actividades y campañas de la comunidad.','Ver eventos','Eventos','🐱 🎈')}
@@ -1600,7 +1657,31 @@ function enfocarConversacionPatitas(activar){
   }
 }
 function navigate(page){enfocarConversacionPatitas(false);activePage=page.toLowerCase();if(activePage!=='mensajes'){conversacionActivaId=null;consultaNegocioActivaId=null;detenerConsultasNegocioPolling();}renderNav();renderPage();window.scrollTo({top:0,left:0,behavior:'instant'});if(activePage==='perdidas')cargarAvisos();if(activePage==='eventos'||activePage==='campañas')cargarEventos();if(activePage==='donaciones')cargarDonaciones();if(esPaginaCatalogo())cargarCatalogo();if(activePage==='mensajes')cargarBandejaMensajesPatitas();if(['adopciones','rescatados','solicitudes','mis solicitudes'].includes(activePage))cargarAdopciones();}
-function renderPage(){enfocarConversacionPatitas(false);const root=document.getElementById('dashContent');let title=activePage==='inicio'?'¡Bienvenido, '+escapeHtml(currentUser)+'!':capitalize(activePage);let sub=currentRole==='owner'?'Todo lo que necesitas para cuidar a tus mascotas.':currentRole==='shelter'?'Administra tus publicaciones y conecta con familias adoptantes.':'Administra tu negocio y llega a más petlovers.';
+// Los encabezados explican la pantalla que se está viendo, no solo el rol de la cuenta.
+// Conservar los identificadores de ruta protege los enlaces, cargas y permisos existentes.
+function encabezadoSeccionPatitas(pagina,rol){
+  if(pagina==='perdidas')return rol==='business'
+    ? {titulo:'Reportar estado',descripcion:'Reporta mascotas perdidas o encontradas y consulta los avisos de la comunidad.'}
+    : {titulo:'Mascotas perdidas',descripcion:'Consulta o publica avisos para ayudar a reunir mascotas con sus familias.'};
+  const paginas={
+    'mensajes':['Mensajes','Consulta tus conversaciones y responde a los mensajes de la comunidad.'],
+    'adopciones':['Adoptar','Conoce mascotas que buscan un hogar y revisa sus fotografías.'],
+    'rescatados':['Rescatados','Gestiona las mascotas que tu albergue publica para adopción.'],
+    'solicitudes':['Solicitudes','Revisa las solicitudes de adopción recibidas por tu albergue.'],
+    'mis solicitudes':['Mis solicitudes','Consulta el estado de tus solicitudes de adopción.'],
+    'mis mascotas':['Mis mascotas','Gestiona los perfiles y las fotografías de tus mascotas.'],
+    'productos y servicios':['Catálogo PET','Administra las publicaciones de productos y servicios de tu negocio.'],
+    'servicios y productos':['Productos y servicios','Consulta productos y servicios de negocios PET autorizados.'],
+    'eventos':['Eventos','Consulta las actividades y campañas de la comunidad.'],
+    'campañas':['Eventos y campañas','Publica y administra las actividades de tu albergue.'],
+    'donaciones':['Donaciones','Conoce las solicitudes de ayuda y apoyo a los albergues.'],
+    'mi perfil':['Mi perfil','Revisa los datos de tu cuenta y administra tu sesión.']
+  };
+  if(paginas[pagina])return {titulo:paginas[pagina][0],descripcion:paginas[pagina][1]};
+  const defecto=rol==='owner'?'Todo lo que necesitas para cuidar a tus mascotas.':rol==='shelter'?'Administra tus publicaciones y conecta con familias adoptantes.':'Administra tu negocio y conecta con la comunidad.';
+  return {titulo:capitalize(pagina),descripcion:defecto};
+}
+function renderPage(){enfocarConversacionPatitas(false);const root=document.getElementById('dashContent');const encabezado=encabezadoSeccionPatitas(activePage,currentRole);let title=activePage==='inicio'?'¡Bienvenido, '+escapeHtml(currentUser)+'!':escapeHtml(encabezado.titulo);let sub=escapeHtml(encabezado.descripcion);
 let html=activePage==='inicio'?'':`<div class="welcome"><div><div class="eyebrow">${roleNames[currentRole]}</div><h1>${title}</h1><div class="muted">${sub}</div></div>${activePage==='mis mascotas'||activePage==='mascotas'?'<button class="btn" onclick="openCreate()">＋ Agregar mascota</button>':''}</div>`;
 if(activePage==='inicio'){
  html+=portadaPatitas();
@@ -3414,7 +3495,7 @@ function vistaAvisos() {
   return `<div class="panel" style="margin-bottom:16px">
     <div class="panel-head"><h2>🔎 Mascotas perdidas y encontradas</h2></div>
     <p class="muted">Publica un aviso y ayuda a reunir a una mascota con su familia.</p>
-    <button class="btn" onclick="abrirNuevoAviso()">＋ Publicar aviso</button>
+    <button class="btn" onclick="abrirNuevoAviso()">${currentRole==='business'?'＋ Crear reporte':'＋ Publicar aviso'}</button>
   </div>
   <div class="lost-toolbar">
     <input id="buscarAvisos" placeholder="Buscar por nombre, distrito o descripción" oninput="mostrarAvisos()">
