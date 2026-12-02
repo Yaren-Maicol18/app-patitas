@@ -973,6 +973,23 @@ a,button{-webkit-tap-highlight-color:transparent}}
 .patitas-report-error:empty{display:none}
 .patitas-report-modal .btn[type=submit]{width:100%;min-height:45px}
 @media(max-width:540px){.patitas-report-row{justify-content:stretch}.patitas-report-btn{width:100%;min-height:44px}}
+
+/* PATITAS: bandeja de moderacion accesible solo a cuentas habilitadas (RLS). */
+.patitas-moderator-entry{margin-top:14px;border:1px solid #f0d6b5;background:#fff9f0;border-radius:17px;padding:16px}
+.patitas-moderator-entry h3{margin:0 0 5px;color:#35383c;font-size:18px}
+.patitas-moderator-entry p{margin:0 0 14px;color:#6c6460;font-size:13px;line-height:1.55}
+.patitas-moderator-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:15px}
+.patitas-moderator-list{display:grid;gap:14px}
+.patitas-moderator-card{background:#fff;border:1px solid #efe4d7;border-radius:17px;padding:17px;min-width:0;overflow-wrap:anywhere}
+.patitas-moderator-card h3{font-size:17px;color:#292f38;margin:8px 0}
+.patitas-moderator-row{display:flex;gap:9px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.patitas-moderator-card p{margin:5px 0;font-size:13px;line-height:1.6;color:#515a66}
+.patitas-moderator-card code{font-size:11px;word-break:break-all}
+.patitas-moderator-card label{display:block;font-weight:700;font-size:13px;margin:12px 0 6px}
+.patitas-moderator-card select{width:100%;min-width:0;min-height:44px;border:1px solid #ddcebd;border-radius:12px;background:#fff;padding:10px;color:#2b343b}
+.patitas-moderator-card .btn{margin-top:10px;max-width:100%;min-height:44px}
+.patitas-moderator-notice{padding:13px 15px;border-radius:14px;background:#fff9ed;border:1px solid #f0e2ca;color:#66503a;font-size:13px;line-height:1.55;margin:12px 0}
+@media(max-width:460px){.patitas-moderator-card{padding:14px}.patitas-moderator-header .btn{width:100%}}
 </style>
 </head>
 <body class="patitas-booting">
@@ -1666,7 +1683,7 @@ function enfocarConversacionPatitas(activar){
     window.scrollTo({top:0,left:0,behavior:'instant'});
   }
 }
-function navigate(page){enfocarConversacionPatitas(false);activePage=page.toLowerCase();if(activePage!=='mensajes'){conversacionActivaId=null;consultaNegocioActivaId=null;detenerConsultasNegocioPolling();}renderNav();renderPage();window.scrollTo({top:0,left:0,behavior:'instant'});if(activePage==='perdidas')cargarAvisos();if(activePage==='eventos'||activePage==='campañas')cargarEventos();if(activePage==='donaciones')cargarDonaciones();if(esPaginaCatalogo())cargarCatalogo();if(activePage==='mensajes')cargarBandejaMensajesPatitas();if(['adopciones','rescatados','solicitudes','mis solicitudes'].includes(activePage))cargarAdopciones();}
+function navigate(page){enfocarConversacionPatitas(false);activePage=page.toLowerCase();if(activePage!=='mensajes'){conversacionActivaId=null;consultaNegocioActivaId=null;detenerConsultasNegocioPolling();}renderNav();renderPage();window.scrollTo({top:0,left:0,behavior:'instant'});if(activePage==='perdidas')cargarAvisos();if(activePage==='eventos'||activePage==='campañas')cargarEventos();if(activePage==='donaciones')cargarDonaciones();if(esPaginaCatalogo())cargarCatalogo();if(activePage==='mensajes')cargarBandejaMensajesPatitas();if(activePage==='moderacion')cargarPanelModeracionPatitas();if(['adopciones','rescatados','solicitudes','mis solicitudes'].includes(activePage))cargarAdopciones();}
 // Los encabezados explican la pantalla que se está viendo, no solo el rol de la cuenta.
 // Conservar los identificadores de ruta protege los enlaces, cargas y permisos existentes.
 function encabezadoSeccionPatitas(pagina,rol){
@@ -1685,6 +1702,7 @@ function encabezadoSeccionPatitas(pagina,rol){
     'eventos':['Eventos','Consulta las actividades y campañas de la comunidad.'],
     'campañas':['Eventos y campañas','Publica y administra las actividades de tu albergue.'],
     'donaciones':['Donaciones','Conoce las solicitudes de ayuda y apoyo a los albergues.'],
+    'moderacion':['Moderación de denuncias','Revisa los reportes enviados por la comunidad.'],
     'mi perfil':['Mi perfil','Revisa los datos de tu cuenta y administra tu sesión.']
   };
   if(paginas[pagina])return {titulo:paginas[pagina][0],descripcion:paginas[pagina][1]};
@@ -1701,6 +1719,8 @@ if(activePage==='inicio'){
    html += vistaMensajes();
 }else if(activePage==='adopciones' || activePage==='rescatados' || activePage==='mis solicitudes' || (activePage==='solicitudes' && currentRole==='shelter')){
  html+=vistaAdopciones();
+}else if(activePage==='moderacion'){
+ html+=vistaModeracionPatitas();
 }else if(activePage.includes('mascota')){
   let list = activePage === 'mis mascotas'
     ? pets.filter(p => p.owner_id === usuarioId)
@@ -1753,11 +1773,12 @@ if(activePage==='inicio'){
     </form>
   </div>
   <div id="roleRequestArea" class="panel role-request-panel" aria-live="polite"><h2>🏡 Cuenta especial</h2><p>Consultando tu solicitud...</p></div>
+  <div id="patitasModeratorEntry" class="patitas-moderator-entry" hidden aria-live="polite"></div>
   <div class="shortcut-panel"><button onclick="navigate('Mensajes')">💬 Mis mensajes <span class="chat-unread-badge hidden" data-unread-count></span><span>›</span></button><button onclick="navigate('Perdidas')">🔎 Mascotas perdidas <span>›</span></button><button onclick="logout()">↪ Cerrar sesión <span>›</span></button></div>`;
 }else{
  html+=`<div class="panel empty"><h2>Sección no disponible</h2><p>Selecciona una de las funciones disponibles en el menú.</p><button type="button" class="btn" onclick="navigate('Inicio')">Volver al inicio</button></div>`;
 }
-root.innerHTML=html;actualizarIndicadoresChat();if(activePage==='mi perfil'){cargarDatosPerfil();cargarSolicitudRol();}}
+root.innerHTML=html;actualizarIndicadoresChat();if(activePage==='mi perfil'){cargarDatosPerfil();cargarSolicitudRol();cargarAccesoModeradorPatitas();}}
 
 
 
@@ -3286,6 +3307,111 @@ async function enviarDenunciaPatitas(event){
     if(document.getElementById('patitasReportForm')===form){
       form.dataset.enviando='0';if(button){button.disabled=false;button.textContent='Enviar denuncia';}
     }
+  }
+}
+
+
+// -----------------------------------------------------------------------------
+// Moderacion de denuncias: lectura y gestion exclusivamente por RLS Supabase.
+// El navegador nunca recibe una clave service_role ni otorga permisos.
+// -----------------------------------------------------------------------------
+const estadosModeracionPatitas={
+  pendiente:'Pendiente',en_revision:'En revisión',resuelto:'Resuelto',descartado:'Descartado'
+};
+function uuidModeracionPatitas(id){
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(id||''));
+}
+async function sesionModeradorPatitas(){
+  if(!usuarioId)return false;
+  const sesionEsperada=usuarioId;
+  const versionEsperada=versionSesionPatitas;
+  const {data:{user},error:authError}=await supabaseClient.auth.getUser();
+  if(authError||!user||user.id!==sesionEsperada||usuarioId!==sesionEsperada||versionSesionPatitas!==versionEsperada)return false;
+  const {data,error}=await supabaseClient.from('patitas_moderators')
+    .select('user_id').eq('user_id',sesionEsperada).maybeSingle();
+  if(error)throw error;
+  return !!data && usuarioId===sesionEsperada && versionSesionPatitas===versionEsperada;
+}
+async function cargarAccesoModeradorPatitas(){
+  const entrada=document.getElementById('patitasModeratorEntry');
+  if(!entrada||activePage!=='mi perfil')return;
+  entrada.hidden=true;
+  entrada.replaceChildren();
+  try{
+    const autorizado=await sesionModeradorPatitas();
+    if(document.getElementById('patitasModeratorEntry')!==entrada||activePage!=='mi perfil'||!autorizado)return;
+    entrada.innerHTML=`<h3>🛡️ Administración de denuncias</h3><p>Tu cuenta tiene permiso para revisar reportes de la comunidad. Esta función no cambia tu tipo de cuenta.</p><button type="button" class="btn" onclick="navigate('Moderacion')">Ver denuncias</button>`;
+    entrada.hidden=false;
+  }catch(error){
+    console.warn('No se pudo verificar el acceso de moderación',error);
+    // Ante errores de red o de permisos, la entrada permanece oculta.
+  }
+}
+function vistaModeracionPatitas(){
+  return '<div class="patitas-moderator-notice">🛡️ Área restringida. La autorización se comprueba en Supabase y cada operación se valida con políticas RLS. Resolver o descartar un reporte <strong>no elimina automáticamente</strong> una publicación.</div><div id="patitasModeratorQueue" aria-live="polite"><div class="panel empty">Verificando acceso a moderación...</div></div>';
+}
+async function cargarPanelModeracionPatitas(){
+  const destino=document.getElementById('patitasModeratorQueue');
+  if(!destino||activePage!=='moderacion')return;
+  const idInicial=usuarioId;
+  const versionInicial=versionSesionPatitas;
+  try{
+    if(!await sesionModeradorPatitas()){
+      if(document.getElementById('patitasModeratorQueue')===destino)
+        destino.innerHTML=`<div class="panel empty">No tienes permiso para acceder a esta sección. <button class="btn small" type="button" onclick="navigate('Mi perfil')">Volver a Perfil</button></div>`;
+      return;
+    }
+    const {data,error}=await supabaseClient.from('patitas_reports')
+      .select('id,target_type,target_id,reason,details,status,created_at,reviewed_at')
+      .order('created_at',{ascending:false}).limit(100);
+    if(error)throw error;
+    if(document.getElementById('patitasModeratorQueue')!==destino||activePage!=='moderacion'||usuarioId!==idInicial||versionSesionPatitas!==versionInicial)return;
+    const reportes=data||[];
+    const contador=reportes.filter(r=>r.status==='pendiente').length;
+    destino.innerHTML=`<div class="patitas-moderator-header"><div><h2 style="margin:0">Bandeja de denuncias</h2><p class="muted" style="margin:4px 0 0">${reportes.length} reportes recientes · ${contador} pendientes</p></div><button type="button" class="btn light small" onclick="cargarPanelModeracionPatitas()">Actualizar</button></div>${reportes.length?'<div class="patitas-moderator-list">'+reportes.map(tarjetaModeracionPatitas).join('')+'</div>':'<div class="panel empty">No hay denuncias para revisar.</div>'}`;
+  }catch(error){
+    console.error('No se pudieron cargar los reportes',error);
+    if(document.getElementById('patitasModeratorQueue')===destino)
+      destino.innerHTML='<div class="panel empty">No se pudieron cargar las denuncias. Verifica la sesión, la conexión y los permisos de moderador. <button type="button" class="btn small" onclick="cargarPanelModeracionPatitas()">Reintentar</button></div>';
+  }
+}
+function tarjetaModeracionPatitas(reporte){
+  const id=String(reporte.id||'');
+  if(!uuidModeracionPatitas(id))return '';
+  const estado=estadosModeracionPatitas[reporte.status]||'Desconocido';
+  const tipo=tiposDenunciaPatitas[reporte.target_type]||'Publicación';
+  const motivo=motivosDenunciaPatitas[reporte.reason]||reporte.reason||'No indicado';
+  const fecha=reporte.created_at?new Date(reporte.created_at).toLocaleString('es-PE',{dateStyle:'short',timeStyle:'short'}):'No disponible';
+  const fechaRevision=reporte.reviewed_at?new Date(reporte.reviewed_at).toLocaleString('es-PE',{dateStyle:'short',timeStyle:'short'}):'';
+  const estados=Object.entries(estadosModeracionPatitas).map(([clave,nombre])=>`<option value="${clave}" ${reporte.status===clave?'selected':''}>${nombre}</option>`).join('');
+  return `<article class="patitas-moderator-card"><div class="patitas-moderator-row"><strong>⚑ ${escapeHtml(tipo)}</strong><span class="muted">${escapeHtml(estado)}</span></div><h3>${escapeHtml(motivo)}</h3><p><strong>Fecha:</strong> ${escapeHtml(fecha)}</p><p><strong>Publicación:</strong> <code>${escapeHtml(reporte.target_id)}</code></p>${reporte.details?`<p><strong>Detalle:</strong> ${escapeHtml(reporte.details)}</p>`:''}${fechaRevision?`<p><strong>Última revisión:</strong> ${escapeHtml(fechaRevision)}</p>`:''}<label for="patitasEstado_${id}">Cambiar estado del reporte</label><select id="patitasEstado_${id}">${estados}</select><button type="button" class="btn small" onclick="guardarEstadoModeracionPatitas('${id}')">Guardar estado</button></article>`;
+}
+let guardandoModeracionPatitas=false;
+async function guardarEstadoModeracionPatitas(id){
+  if(guardandoModeracionPatitas||activePage!=='moderacion'||!uuidModeracionPatitas(id))return;
+  const select=document.getElementById('patitasEstado_'+id);
+  if(!select||!Object.hasOwn(estadosModeracionPatitas,select.value))return;
+  const estado=select.value;
+  if(!confirm('¿Cambiar esta denuncia a «'+estadosModeracionPatitas[estado]+'»? Este cambio no oculta la publicación.'))return;
+  guardandoModeracionPatitas=true;
+  const boton=select.nextElementSibling;
+  if(boton){boton.disabled=true;boton.textContent='Guardando...';}
+  try{
+    if(!await sesionModeradorPatitas())throw Error('Sesión sin permisos de moderador.');
+    const {data,error}=await supabaseClient.from('patitas_reports')
+      .update({status:estado,reviewed_at:estado==='pendiente'?null:new Date().toISOString()})
+      .eq('id',id).select('id,status');
+    if(error)throw error;
+    if(!Array.isArray(data)||data.length!==1||data[0].status!==estado)
+      throw Error('No se confirmó el cambio de estado en Supabase.');
+    toast('Estado de la denuncia actualizado.');
+    await cargarPanelModeracionPatitas();
+  }catch(error){
+    console.error('No se pudo actualizar la denuncia',error);
+    alert('No se guardó el cambio: '+(error.message||'Revisa tu conexión y permisos.'));
+  }finally{
+    guardandoModeracionPatitas=false;
+    if(document.contains(boton)){boton.disabled=false;boton.textContent='Guardar estado';}
   }
 }
 
