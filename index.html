@@ -963,6 +963,16 @@ a,button{-webkit-tap-highlight-color:transparent}}
   .mobile-quick-actions{grid-template-columns:repeat(var(--quick-count,4),minmax(0,1fr))}
   .dashboard .nav .nav-label{max-width:75px;line-height:1.18}
 }
+
+/* Moderación: botón secundario y formulario accesible en pantallas pequeñas. */
+.patitas-report-row{display:flex;justify-content:flex-end;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid #f1e9e1}
+.patitas-report-btn{font-size:13px;font-weight:750;color:#6d6060;background:#fff;padding:9px 11px;border:1px solid #e8dfd9;border-radius:10px;min-height:40px;max-width:100%;text-align:center}
+.patitas-report-btn:hover,.patitas-report-btn:focus-visible{border-color:#b65a47;color:#8f372b;background:#fff6f2;outline-offset:2px}
+.patitas-report-help{font-size:13px;line-height:1.5;color:#69727c;margin-top:10px}
+.patitas-report-error{font-size:13px;color:#9f271b;background:#fff1ec;border-radius:9px;padding:10px;margin:10px 0}
+.patitas-report-error:empty{display:none}
+.patitas-report-modal .btn[type=submit]{width:100%;min-height:45px}
+@media(max-width:540px){.patitas-report-row{justify-content:stretch}.patitas-report-btn{width:100%;min-height:44px}}
 </style>
 </head>
 <body class="patitas-booting">
@@ -1861,7 +1871,7 @@ function tarjetaEvento(e){
  <div class="event-meta">📍 ${escapeHtml(e.location)}</div>
  <p>${escapeHtml(e.description||'Sin descripción adicional.')}</p>
  ${propio&&currentRole==='shelter'?`<div class="event-actions"><button class="btn light small" type="button" onclick="abrirFormularioEvento('${escapeAttr(e.id)}')">Editar</button>${!cancelado?`<button class="btn outline small" type="button" onclick="cancelarEvento('${escapeAttr(e.id)}')">Cancelar evento</button>`:''}<button class="btn outline small" type="button" onclick="eliminarEvento('${escapeAttr(e.id)}')">Eliminar</button></div>`:''}
- </article>`;
+ ${botonDenunciaPatitas('evento',e.id,propio)}</article>`;
 }
 async function cargarEventos(){
  const destino=document.getElementById('eventosResultados');
@@ -2240,7 +2250,7 @@ function tarjetaAdopcion(p){
   :prioridad===2?`<p class="adoption-priority-note pending">📩 ${info.pendientes} solicitud${info.pendientes===1?'':'es'} pendiente${info.pendientes===1?'':'s'}</p>`
   :prioridad===1?'<p class="adoption-priority-note active">🤝 Adopción en proceso</p>':'';
  const clasePrioridad=prioridad===3?' adoption-priority-unread':prioridad===2?' adoption-priority-pending':'';
- return `<article class="adoption-card${clasePrioridad}" data-adoption-post-id="${escapeAttr(p.id)}">${vistaGaleriaAdopcion(p)}<div class="adoption-card-body"><span class="adoption-status${estClase}">${escapeHtml(estado)}</span>${nota}<h3>${escapeHtml(p.name)}</h3><p><strong>Especie:</strong> ${escapeHtml(p.species)}${p.breed?' · '+escapeHtml(p.breed):''}<br><strong>Edad:</strong> ${p.age===null?'No indicada':escapeHtml(p.age)+' años'}<br><strong>Lugar:</strong> ${escapeHtml(p.location)}</p>${p.description?'<p>'+escapeHtml(p.description)+'</p>':''}<div class="adoption-actions">${propia?`<button class="btn light small" onclick="abrirGaleriaPatitas('adopcion','${escapeAttr(p.id)}')">📷 Gestionar fotos</button><button class="btn light small" onclick="abrirPublicacionAdopcion('${escapeAttr(p.id)}')">Editar</button><button class="btn light small" onclick="navigate('Solicitudes')">Ver solicitudes</button>${p.status==='en_proceso'?`<button type="button" class="btn small" onclick="finalizarAdopcionPatitas('${escapeAttr(p.id)}')">✅ Finalizar adopción</button>`:''}<button class="btn small adoption-delete-btn" onclick="eliminarPublicacionAdopcion('${escapeAttr(p.id)}')">🗑️ Eliminar publicación</button>`:p.status==='disponible'?`<button class="btn small" onclick="abrirSolicitudAdopcion('${escapeAttr(p.id)}')">❤️ Solicitar adopción</button>`:''}</div></div></article>`;
+ return `<article class="adoption-card${clasePrioridad}" data-adoption-post-id="${escapeAttr(p.id)}">${vistaGaleriaAdopcion(p)}<div class="adoption-card-body"><span class="adoption-status${estClase}">${escapeHtml(estado)}</span>${nota}<h3>${escapeHtml(p.name)}</h3><p><strong>Especie:</strong> ${escapeHtml(p.species)}${p.breed?' · '+escapeHtml(p.breed):''}<br><strong>Edad:</strong> ${p.age===null?'No indicada':escapeHtml(p.age)+' años'}<br><strong>Lugar:</strong> ${escapeHtml(p.location)}</p>${p.description?'<p>'+escapeHtml(p.description)+'</p>':''}<div class="adoption-actions">${propia?`<button class="btn light small" onclick="abrirGaleriaPatitas('adopcion','${escapeAttr(p.id)}')">📷 Gestionar fotos</button><button class="btn light small" onclick="abrirPublicacionAdopcion('${escapeAttr(p.id)}')">Editar</button><button class="btn light small" onclick="navigate('Solicitudes')">Ver solicitudes</button>${p.status==='en_proceso'?`<button type="button" class="btn small" onclick="finalizarAdopcionPatitas('${escapeAttr(p.id)}')">✅ Finalizar adopción</button>`:''}<button class="btn small adoption-delete-btn" onclick="eliminarPublicacionAdopcion('${escapeAttr(p.id)}')">🗑️ Eliminar publicación</button>`:p.status==='disponible'?`<button class="btn small" onclick="abrirSolicitudAdopcion('${escapeAttr(p.id)}')">❤️ Solicitar adopción</button>`:''}</div>${botonDenunciaPatitas('adopcion',p.id,propia)}</div></article>`;
 }
 function galeriaEditableAdopcion(p){
  const fotos=fotosDeAdopcion(p);
@@ -3198,6 +3208,87 @@ async function saveNew(e,isPet) {
     }
   }
 }
+
+// Moderación / Denuncias (Paso 2): el usuario informa, no resuelve reportes.
+const motivosDenunciaPatitas = {
+  spam:'Spam o publicidad engañosa',
+  estafa:'Posible estafa',
+  acoso:'Acoso o amenazas',
+  contenido_inapropiado:'Contenido inapropiado',
+  suplantacion:'Suplantación de identidad',
+  otro:'Otro motivo'
+};
+const tiposDenunciaPatitas = {
+  usuario:'Usuario', mascota:'Mascota', adopcion:'Publicación de adopción',
+  perdida:'Aviso de mascota perdida', producto:'Producto o servicio',
+  evento:'Evento', mensaje_adopcion:'Mensaje de adopción',
+  mensaje_perdida:'Mensaje de mascota perdida', mensaje_negocio:'Mensaje de negocio'
+};
+function botonDenunciaPatitas(tipo,id,propia=false){
+  // La opción no aparece en publicaciones propias ni ante identificadores inválidos.
+  if(propia || !usuarioId || !tiposDenunciaPatitas[tipo] ||
+     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(id||'')))return '';
+  return `<div class="patitas-report-row"><button type="button" class="patitas-report-btn" onclick="abrirDenunciaPatitas('${tipo}','${escapeAttr(id)}')" aria-label="Denunciar ${escapeAttr(tiposDenunciaPatitas[tipo])}">⚑ Denunciar</button></div>`;
+}
+function abrirDenunciaPatitas(tipo,id){
+  if(!usuarioId){alert('Debes iniciar sesión para enviar una denuncia.');return;}
+  if(!tiposDenunciaPatitas[tipo] || !/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(String(id||'')))return;
+  const opciones=Object.entries(motivosDenunciaPatitas).map(([valor,texto])=>`<option value="${valor}">${escapeHtml(texto)}</option>`).join('');
+  document.getElementById('modalRoot').innerHTML=`<div class="modal-backdrop" onclick="if(event.target===this)closeModal()"><div class="modal patitas-report-modal" role="dialog" aria-modal="true" aria-labelledby="patitasReportTitle">
+    <div class="modal-head"><h2 id="patitasReportTitle">⚑ Denunciar contenido</h2><button class="close" type="button" onclick="closeModal()" aria-label="Cerrar">✕</button></div>
+    <p class="patitas-report-help">Estás denunciando: <strong>${escapeHtml(tiposDenunciaPatitas[tipo])}</strong>. El equipo responsable deberá revisar el caso.</p>
+    <form id="patitasReportForm" onsubmit="enviarDenunciaPatitas(event)">
+      <input type="hidden" name="target_type" value="${tipo}"><input type="hidden" name="target_id" value="${escapeAttr(id)}">
+      <div class="field"><label for="patitasReportReason">Motivo de la denuncia</label><select id="patitasReportReason" name="reason" required><option value="" selected disabled>Selecciona un motivo</option>${opciones}</select></div>
+      <div class="field"><label for="patitasReportDetails">Información adicional (opcional)</label><textarea id="patitasReportDetails" name="details" maxlength="1000" rows="4" placeholder="Describe lo ocurrido sin compartir información personal ni contraseñas."></textarea></div>
+      <p class="patitas-report-help">No envíes denuncias falsas. Solo podrás denunciar el mismo contenido una vez desde esta cuenta.</p>
+      <p id="patitasReportError" class="patitas-report-error" role="alert" aria-live="polite"></p>
+      <button id="patitasReportSubmit" class="btn" type="submit">Enviar denuncia</button>
+    </form></div></div>`;
+  document.getElementById('patitasReportReason')?.focus();
+}
+async function enviarDenunciaPatitas(event){
+  event.preventDefault();
+  const form=event.currentTarget;
+  if(form.dataset.enviando==='1')return;
+  const errorEl=document.getElementById('patitasReportError');
+  const button=document.getElementById('patitasReportSubmit');
+  const tipo=form.elements['target_type']?.value;
+  const id=form.elements['target_id']?.value;
+  const motivo=form.elements['reason']?.value;
+  const detalles=(form.elements['details']?.value||'').trim();
+  if(!tiposDenunciaPatitas[tipo] || !motivosDenunciaPatitas[motivo] || detalles.length>1000){
+    if(errorEl)errorEl.textContent='Selecciona un motivo válido y revisa la descripción.';
+    return;
+  }
+  form.dataset.enviando='1';if(button){button.disabled=true;button.textContent='Enviando...';}
+  if(errorEl)errorEl.textContent='';
+  try{
+    const {data:{user},error:authError}=await supabaseClient.auth.getUser();
+    if(authError || !user || !usuarioId || user.id!==usuarioId)throw Error('La sesión ha cambiado. Vuelve a iniciar sesión.');
+    // reporter_id y status se calculan en PostgreSQL; el cliente NO los envía.
+    const {error}=await supabaseClient.from('patitas_reports').insert({
+      target_type:tipo,target_id:id,reason:motivo,details:detalles||null
+    });
+    if(error){
+      if(error.code==='23505')throw Error('Ya enviaste una denuncia sobre esta publicación.');
+      if(error.code==='42501'||error.code==='PGRST301')throw Error('No tienes permiso para denunciar en esta sesión.');
+      throw Error('No se pudo enviar la denuncia. Comprueba tu conexión y vuelve a intentarlo.');
+    }
+    // Si se cambió de página o se cerró el formulario, no interferimos con otro modal.
+    if(document.getElementById('patitasReportForm')===form)closeModal();
+    toast('Denuncia enviada. Queda pendiente de revisión.');
+  }catch(err){
+    console.error('No se pudo enviar denuncia:',err);
+    if(document.getElementById('patitasReportForm')===form && errorEl)
+      errorEl.textContent=err.message||'No se pudo enviar la denuncia.';
+  }finally{
+    if(document.getElementById('patitasReportForm')===form){
+      form.dataset.enviando='0';if(button){button.disabled=false;button.textContent='Enviar denuncia';}
+    }
+  }
+}
+
 function closeModal(){detenerChatAdopcion();document.getElementById('modalRoot').innerHTML=''}
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&document.getElementById('modalRoot').children.length&&!galeriaPatitasOcupada){closeModal();}
@@ -3554,6 +3645,7 @@ function avisoTarjeta(a) {
       ${propia?`<button type="button" class="btn small light" onclick="abrirGaleriaPatitas('perdida','${escapeAttr(a.id)}')">📷 Gestionar fotos</button>`:''}
       ${!propia && a.status==='activo' && a.report_type==='perdida'?`<button type="button" class="btn small" style="margin-top:10px" onclick="contactarDueno('${escapeAttr(a.id)}')">💬 Contactar al dueño</button>`:''}
       ${propia?`<button type="button" class="btn small" style="background:#dc3545;color:#fff;margin-top:9px" onclick="eliminarAviso('${escapeAttr(a.id)}')">🗑️ Eliminar aviso</button>`:''}
+      ${botonDenunciaPatitas('perdida',a.id,propia)}
     </div>
   </article>`;
 }
@@ -4954,7 +5046,7 @@ function tarjetaCatalogo(f){
  <strong class="price">S/ ${Number(f.price).toFixed(2)}</strong>
  ${propio?`<div class="catalog-controls"><button type="button" class="btn light small" onclick="abrirGaleriaPatitas('negocio','${escapeAttr(f.id)}')">📷 Gestionar foto</button><button class="btn light small" onclick="abrirFormularioCatalogo('${escapeAttr(f.id)}')">Editar</button><button class="btn outline small" onclick="cambiarEstadoCatalogo('${escapeAttr(f.id)}')">${f.status==='oculto'?'Mostrar':'Ocultar'}</button><button class="btn outline small" onclick="eliminarCatalogo('${escapeAttr(f.id)}')">Eliminar</button></div>`
  : f.status==='publicado'?`<div class="catalog-controls"><button type="button" class="btn small" onclick="contactarNegocio('${escapeAttr(f.id)}')">💬 Consultar al negocio</button></div>`:''}
- </div></article>`;
+ ${botonDenunciaPatitas('producto',f.id,propio)}</div></article>`;
 }
 function mostrarCatalogo(){
  const destino=document.getElementById('productResults');if(!destino)return;
