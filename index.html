@@ -1011,6 +1011,17 @@ a,button{-webkit-tap-highlight-color:transparent}}
 .patitas-mod-lightbox-controls{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:12px}
 .patitas-mod-lightbox-controls button{min-width:50px}
 @media(max-width:440px){.patitas-mod-preview{padding:10px}.patitas-mod-photos{grid-template-columns:repeat(2,minmax(0,1fr))}.patitas-mod-photo img{height:120px}}
+/* Evidencia histórica privada, separada de la publicación actual. */
+.patitas-mod-evidence-toggle{margin:12px 0 5px!important;border:1px solid #c7d9d5;background:#f0f8f5;color:#246451;border-radius:11px;padding:10px 13px;min-height:44px;font-weight:750;cursor:pointer;width:100%;text-align:center}
+.patitas-mod-evidence-toggle:hover{background:#e3f2ec}
+.patitas-mod-evidence-toggle:focus-visible{outline:3px solid #59aa93;outline-offset:2px}
+.patitas-mod-evidence{background:#f8fcfa;border:1px solid #c9dfd6;border-radius:14px;padding:14px;min-width:0;margin:10px 0 15px}
+.patitas-mod-evidence[hidden]{display:none!important}
+.patitas-mod-evidence h4{margin:0 0 7px;font-size:16px;color:#234e40}
+.patitas-mod-evidence p{font-size:13px;line-height:1.55;color:#3e554c;margin:7px 0}
+.patitas-mod-evidence-meta{font-size:12px!important;color:#5d726b!important;margin:6px 0 0!important}
+@media(max-width:440px){.patitas-mod-evidence{padding:10px}}
+
 </style>
 </head>
 <body class="patitas-booting">
@@ -1704,7 +1715,7 @@ function enfocarConversacionPatitas(activar){
     window.scrollTo({top:0,left:0,behavior:'instant'});
   }
 }
-function navigate(page){enfocarConversacionPatitas(false);activePage=page.toLowerCase();if(activePage!=='mensajes'){conversacionActivaId=null;consultaNegocioActivaId=null;detenerConsultasNegocioPolling();}renderNav();renderPage();window.scrollTo({top:0,left:0,behavior:'instant'});if(activePage==='perdidas')cargarAvisos();if(activePage==='eventos'||activePage==='campañas')cargarEventos();if(activePage==='donaciones')cargarDonaciones();if(esPaginaCatalogo())cargarCatalogo();if(activePage==='mensajes')cargarBandejaMensajesPatitas();if(activePage==='moderacion')cargarPanelModeracionPatitas();if(['adopciones','rescatados','solicitudes','mis solicitudes'].includes(activePage))cargarAdopciones();}
+function navigate(page){enfocarConversacionPatitas(false);if(page.toLowerCase()!=='moderacion')fotosConsultadasModeracionPatitas.clear();activePage=page.toLowerCase();if(activePage!=='mensajes'){conversacionActivaId=null;consultaNegocioActivaId=null;detenerConsultasNegocioPolling();}renderNav();renderPage();window.scrollTo({top:0,left:0,behavior:'instant'});if(activePage==='perdidas')cargarAvisos();if(activePage==='eventos'||activePage==='campañas')cargarEventos();if(activePage==='donaciones')cargarDonaciones();if(esPaginaCatalogo())cargarCatalogo();if(activePage==='mensajes')cargarBandejaMensajesPatitas();if(activePage==='moderacion')cargarPanelModeracionPatitas();if(['adopciones','rescatados','solicitudes','mis solicitudes'].includes(activePage))cargarAdopciones();}
 // Los encabezados explican la pantalla que se está viendo, no solo el rol de la cuenta.
 // Conservar los identificadores de ruta protege los enlaces, cargas y permisos existentes.
 function encabezadoSeccionPatitas(pagina,rol){
@@ -3406,12 +3417,82 @@ function tarjetaModeracionPatitas(reporte){
   const fecha=reporte.created_at?new Date(reporte.created_at).toLocaleString('es-PE',{dateStyle:'short',timeStyle:'short'}):'No disponible';
   const fechaRevision=reporte.reviewed_at?new Date(reporte.reviewed_at).toLocaleString('es-PE',{dateStyle:'short',timeStyle:'short'}):'';
   const estados=Object.entries(estadosModeracionPatitas).map(([clave,nombre])=>`<option value="${clave}" ${reporte.status===clave?'selected':''}>${nombre}</option>`).join('');
-  return `<article class="patitas-moderator-card"><div class="patitas-moderator-row"><strong>⚑ ${escapeHtml(tipo)}</strong><span class="muted">${escapeHtml(estado)}</span></div><h3>${escapeHtml(motivo)}</h3><p><strong>Fecha:</strong> ${escapeHtml(fecha)}</p><p><strong>Publicación:</strong> <code>${escapeHtml(reporte.target_id)}</code></p>${reporte.details?`<p><strong>Detalle:</strong> ${escapeHtml(reporte.details)}</p>`:''}${fechaRevision?`<p><strong>Última revisión:</strong> ${escapeHtml(fechaRevision)}</p>`:''}<button type="button" id="patitasVistaBoton_${id}" class="patitas-mod-preview-toggle" aria-controls="patitasVista_${id}" aria-expanded="false" onclick="alternarContenidoDenunciadoPatitas('${id}','${escapeAttr(reporte.target_type)}','${escapeAttr(reporte.target_id)}')">🔎 Ver publicación y fotografías</button><div id="patitasVista_${id}" class="patitas-mod-preview" hidden aria-live="polite"></div><label for="patitasEstado_${id}">Cambiar estado del reporte</label><select id="patitasEstado_${id}">${estados}</select><button type="button" class="btn small" onclick="guardarEstadoModeracionPatitas('${id}')">Guardar estado</button></article>`;
+  return `<article class="patitas-moderator-card"><div class="patitas-moderator-row"><strong>⚑ ${escapeHtml(tipo)}</strong><span class="muted">${escapeHtml(estado)}</span></div><h3>${escapeHtml(motivo)}</h3><p><strong>Fecha:</strong> ${escapeHtml(fecha)}</p><p><strong>Publicación:</strong> <code>${escapeHtml(reporte.target_id)}</code></p>${reporte.details?`<p><strong>Detalle:</strong> ${escapeHtml(reporte.details)}</p>`:''}${fechaRevision?`<p><strong>Última revisión:</strong> ${escapeHtml(fechaRevision)}</p>`:''}<button type="button" id="patitasVistaBoton_${id}" class="patitas-mod-preview-toggle" aria-controls="patitasVista_${id}" aria-expanded="false" onclick="alternarContenidoDenunciadoPatitas('${id}','${escapeAttr(reporte.target_type)}','${escapeAttr(reporte.target_id)}')">🔎 Ver publicación y fotografías</button><div id="patitasVista_${id}" class="patitas-mod-preview" hidden aria-live="polite"></div><button type="button" id="patitasEvidenciasBoton_${id}" class="patitas-mod-evidence-toggle" aria-controls="patitasEvidencias_${id}" aria-expanded="false" onclick="alternarEvidenciasGuardadasPatitas('${id}')">🔒 Ver evidencias guardadas</button><div id="patitasEvidencias_${id}" class="patitas-mod-evidence" hidden aria-live="polite"></div><label for="patitasEstado_${id}">Cambiar estado del reporte</label><select id="patitasEstado_${id}">${estados}</select><button type="button" class="btn small" onclick="guardarEstadoModeracionPatitas('${id}')">Guardar estado</button></article>`;
 }
 
 // Muestra la publicación VIGENTE asociada a cada reporte. Ningún dato de este
 // panel es evidencia histórica: una edición o borrado posterior no se reconstruye.
 const fotosConsultadasModeracionPatitas=new Map();
+// Evidencias: leídas desde RLS y servidas mediante URLs firmadas de corta duración.
+// Esta operación NO usa service_role, no muestra URLs públicas y no cambia archivos.
+async function alternarEvidenciasGuardadasPatitas(reporteId){
+  if(activePage!=='moderacion'||!uuidModeracionPatitas(reporteId))return;
+  const area=document.getElementById('patitasEvidencias_'+reporteId);
+  const boton=document.getElementById('patitasEvidenciasBoton_'+reporteId);
+  if(!area||!boton)return;
+  const mapaClave='evidencia:'+reporteId;
+  if(!area.hidden){
+    area.hidden=true;
+    area.replaceChildren();
+    fotosConsultadasModeracionPatitas.delete(mapaClave);
+    boton.setAttribute('aria-expanded','false');
+    boton.textContent='🔒 Ver evidencias guardadas';
+    return;
+  }
+  area.hidden=false;
+  boton.setAttribute('aria-expanded','true');
+  boton.textContent='Ocultar evidencias guardadas';
+  boton.disabled=true;
+  area.innerHTML='<p role="status">Consultando copias privadas de la denuncia...</p>';
+  const idSesion=usuarioId, versionSesion=versionSesionPatitas;
+  const vigente=()=>activePage==='moderacion'&&usuarioId===idSesion&&
+    versionSesionPatitas===versionSesion&&
+    document.getElementById('patitasEvidencias_'+reporteId)===area&&!area.hidden;
+  try{
+    if(!await sesionModeradorPatitas())throw Error('Sesión sin autorización de moderación.');
+    const {data:registros,error}=await supabaseClient.from('patitas_report_evidence')
+      .select('id,evidence_path,captured_at,byte_size,content_type')
+      .eq('report_id',reporteId).order('captured_at',{ascending:true}).limit(20);
+    if(error)throw error;
+    if(!vigente())return;
+    if(!registros?.length){
+      area.innerHTML='<h4>Sin fotografías conservadas</h4><p>Esta denuncia no tiene evidencias fotográficas guardadas. Puede ser anterior al webhook, no incluir fotografías o haberse producido un error al respaldar.</p><p class="patitas-mod-note">Consulta las fotografías actuales de la publicación y, si corresponde, revisa los registros de Edge Functions.</p>';
+      fotosConsultadasModeracionPatitas.delete(mapaClave);
+      return;
+    }
+    const archivos=await Promise.all(registros.map(async (r)=>{
+      if(!r.evidence_path||typeof r.evidence_path!=='string')return null;
+      const {data,error:err}=await supabaseClient.storage
+        .from('patitas-report-evidence').createSignedUrl(r.evidence_path,120);
+      if(err||!data?.signedUrl)return null;
+      return {url:data.signedUrl,fecha:r.captured_at,
+        bytes:Number(r.byte_size)||0,contentType:r.content_type};
+    }));
+    if(!vigente())return;
+    if(!await sesionModeradorPatitas())throw Error('La cuenta ya no tiene acceso.');
+    if(!vigente())return;
+    const validas=archivos.filter(Boolean);
+    if(!validas.length)throw Error('No se pudieron abrir copias privadas desde esta sesión.');
+    const urls=validas.map(f=>f.url);
+    fotosConsultadasModeracionPatitas.set(mapaClave,{
+      urls,cuenta:idSesion,version:versionSesion,origen:'evidencia',
+      titulo:'Evidencia conservada de una denuncia'
+    });
+    const fotos=validas.map((f,i)=>{
+      const fecha=f.fecha?new Date(f.fecha).toLocaleString('es-PE',{
+        dateStyle:'short',timeStyle:'short'}):'Fecha no disponible';
+      return `<button type="button" class="patitas-mod-photo" onclick="ampliarFotoDenunciadaPatitas('evidencia:${reporteId}',${i})" aria-label="Ampliar evidencia ${i+1} de ${validas.length}"><img src="${escapeAttr(f.url)}" alt="Evidencia fotográfica ${i+1} de ${validas.length}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.textContent='Evidencia no disponible: recarga las copias'"><span>Evidencia ${i+1} de ${validas.length} · ampliar</span><span class="patitas-mod-evidence-meta">Conservada: ${escapeHtml(fecha)}</span></button>`;
+    }).join('');
+    area.innerHTML=`<h4>🔒 Fotografías conservadas (${validas.length})</h4><p>Copias guardadas cuando se procesó la denuncia, separadas de las fotos actuales. Solo una cuenta moderadora autorizada puede generar estos enlaces temporales.</p><div class="patitas-mod-photos" role="group" aria-label="Evidencias fotográficas privadas">${fotos}</div>${validas.length!==registros.length?`<p class="patitas-mod-note">${registros.length-validas.length} copia(s) no pudieron abrirse. Comprueba los permisos o vuelve a intentar.</p>`:''}<p class="patitas-mod-note">Los enlaces de visualización duran 2 minutos. Después, oculta y vuelve a abrir las evidencias para renovarlos. No compartas estas imágenes ni sus enlaces.</p>`;
+  }catch(err){
+    console.warn('Patitas: no se pudieron consultar las evidencias privadas',err);
+    fotosConsultadasModeracionPatitas.delete(mapaClave);
+    if(vigente())area.innerHTML='<h4>No se pudieron abrir las evidencias</h4><p>Comprueba la sesión de moderador, las políticas del bucket privado y la conexión; después vuelve a intentar. No se modificó ninguna denuncia.</p>';
+  }finally{
+    if(document.getElementById('patitasEvidenciasBoton_'+reporteId)===boton)boton.disabled=false;
+  }
+}
+
 const tablasVistaModeracionPatitas={
   adopcion:{tabla:'adoption_posts',campos:'id,name,species,breed,age,location,description,status,adoption_photos(id,image_path,display_order,created_at)',fotos:'adoption_photos',bucket:'pet-photos'},
   perdida:{tabla:'lost_pets',campos:'id,pet_name,species,breed,last_seen_location,description,report_type,status,lost_pet_photos(id,image_path,display_order,created_at)',fotos:'lost_pet_photos',bucket:'pet-photos'},
@@ -3484,7 +3565,7 @@ function mostrarFotoAmpliadaPatitas(reporteId,indice){
   if(!total)return;
   const actual=((Number(indice)||0)%total+total)%total;
   const url=galeria.urls[actual];
-  document.getElementById('modalRoot').innerHTML=`<div class="modal-backdrop" onclick="if(event.target===this)closeModal()"><div class="modal patitas-mod-lightbox" role="dialog" aria-modal="true" aria-label="Fotografía denunciada ampliada"><div class="modal-head"><h2>Fotografía ${actual+1} de ${total}</h2><button type="button" class="close" onclick="closeModal()" aria-label="Cerrar fotografía">✕</button></div><img src="${escapeAttr(url)}" alt="Fotografía ${actual+1} de ${escapeAttr(galeria.titulo)}" onerror="this.alt='Fotografía ya no disponible';this.style.opacity='0.25'"><div class="patitas-mod-lightbox-controls">${total>1?`<button type="button" class="btn light small" onclick="mostrarFotoAmpliadaPatitas('${reporteId}',${actual-1})">← Anterior</button>`:''}<span>${actual+1} / ${total}</span>${total>1?`<button type="button" class="btn light small" onclick="mostrarFotoAmpliadaPatitas('${reporteId}',${actual+1})">Siguiente →</button>`:''}</div><p class="patitas-mod-note">Imagen actual de la publicación, no un respaldo del momento de la denuncia.</p></div></div>`;
+  document.getElementById('modalRoot').innerHTML=`<div class="modal-backdrop" onclick="if(event.target===this)closeModal()"><div class="modal patitas-mod-lightbox" role="dialog" aria-modal="true" aria-label="Fotografía denunciada ampliada"><div class="modal-head"><h2>Fotografía ${actual+1} de ${total}</h2><button type="button" class="close" onclick="closeModal()" aria-label="Cerrar fotografía">✕</button></div><img src="${escapeAttr(url)}" alt="Fotografía ${actual+1} de ${escapeAttr(galeria.titulo)}" referrerpolicy="no-referrer" onerror="this.alt='Fotografía ya no disponible';this.style.opacity='0.25'"><div class="patitas-mod-lightbox-controls">${total>1?`<button type="button" class="btn light small" onclick="mostrarFotoAmpliadaPatitas('${reporteId}',${actual-1})">← Anterior</button>`:''}<span>${actual+1} / ${total}</span>${total>1?`<button type="button" class="btn light small" onclick="mostrarFotoAmpliadaPatitas('${reporteId}',${actual+1})">Siguiente →</button>`:''}</div><p class="patitas-mod-note">${galeria.origen==='evidencia'?'Copia privada conservada al procesarse la denuncia. Enlace temporal válido por 2 minutos.':'Imagen actual de la publicación, no un respaldo del momento de la denuncia.'}</p></div></div>`;
   document.querySelector('.patitas-mod-lightbox .close')?.focus();
 }
 let guardandoModeracionPatitas=false;
