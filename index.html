@@ -2171,10 +2171,11 @@ function ordenAtencionAdopcionPatitas(registro,esSolicitud=false,esAlbergue=fals
  if(datos.aprobadas>0&&registro.status==='en_proceso')return 1;
  return 0;
 }
+let actividadRecienteAdopcionPatitas={};
 function ordenarPorAtencionAdopcionPatitas(registros,esSolicitud=false,esAlbergue=false){
  return [...registros].sort((a,b)=>{
   const diferencia=ordenAtencionAdopcionPatitas(b,esSolicitud,esAlbergue)-ordenAtencionAdopcionPatitas(a,esSolicitud,esAlbergue);
-  return diferencia||new Date(b.created_at||0)-new Date(a.created_at||0);
+  return diferencia||(actividadRecienteAdopcionPatitas[b.id]||0)-(actividadRecienteAdopcionPatitas[a.id]||0)||new Date(b.created_at||0)-new Date(a.created_at||0);
  });
 }
 // Consulta únicamente mensajes de adopción sin leer autorizados por RLS.
@@ -2223,6 +2224,10 @@ async function cargarAdopciones(silencioso=false){
    let publicaciones=data||[];
    if(pagina==='rescatados'){
     let resumen={};
+    // Prioridad: mensajes recibidos sin leer; luego estado de solicitudes;
+    // dentro de cada prioridad, fecha del mensaje más reciente en cualquier solicitud.
+    actividadRecienteAdopcionPatitas={};
+    publicaciones.forEach(p=>{actividadRecienteAdopcionPatitas[p.id]=Date.parse(p.created_at)||0;});
     try{
      if(publicaciones.length){
       const solicitudes=await obtenerSolicitudesParaRescatadosPatitas(publicaciones.map(p=>p.id));
@@ -2235,6 +2240,19 @@ async function cargarAdopciones(silencioso=false){
        if(r.status==='aprobada')datos.aprobadas++;
        datos.noLeidos+=noLeidos[r.id]||0;
       });
+      for(let inicio=0;inicio<solicitudes.length;inicio+=12){
+       await Promise.all(solicitudes.slice(inicio,inicio+12).map(async r=>{
+        const {data:ultimos,error:errUltimos}=await supabaseClient.from('adoption_chat_messages')
+          .select('created_at').eq('request_id',r.id)
+          .order('created_at',{ascending:false}).limit(1);
+        if(!errUltimos&&ultimos?.length){
+         const fecha=Date.parse(ultimos[0].created_at)||0;
+         actividadRecienteAdopcionPatitas[r.adoption_id]=Math.max(
+           actividadRecienteAdopcionPatitas[r.adoption_id]||0,fecha);
+        }
+       }));
+       if(!vigente())return;
+      }
      }
     }catch(errorPrioridad){console.warn('No se pudo actualizar la prioridad de las publicaciones:',errorPrioridad);}
     if(!vigente())return;
@@ -2286,6 +2304,16 @@ async function cargarAdopciones(silencioso=false){
    }catch(errorPrioridad){console.warn('No se pudo ordenar por mensajes pendientes:',errorPrioridad);}
    if(!vigente())return;
    const esAlbergue=pagina==='solicitudes';
+   actividadRecienteAdopcionPatitas={};
+   for(let inicio=0;inicio<visibles.length;inicio+=12){
+     await Promise.all(visibles.slice(inicio,inicio+12).map(async r=>{
+       const {data:ultimos,error:errUltimos}=await supabaseClient.from('adoption_chat_messages')
+         .select('created_at').eq('request_id',r.id)
+         .order('created_at',{ascending:false}).limit(1);
+       if(!errUltimos)actividadRecienteAdopcionPatitas[r.id]=Date.parse(ultimos?.[0]?.created_at||r.created_at)||0;
+     }));
+   }
+   if(!vigente())return;
    visibles=ordenarPorAtencionAdopcionPatitas(visibles,true,esAlbergue);
    solicitudesPantallaPatitas=visibles;
    titulosSolicitudesPantallaPatitas=titulos;
@@ -4554,6 +4582,10 @@ function iniciarNotificacionesChat() {
       consultarNotificacionesNegocio();
       consultarNotificacionesAdopcion();
       consultarNoLeidosChatAdopcion();
+      if(activePage==='mensajes'&&!conversacionActivaId&&!consultaNegocioActivaId){
+        if(modoMensajesPatitas==='mascotas')cargarConversaciones(true);
+        else if(modoMensajesPatitas==='negocios')cargarConsultasNegocio(true);
+      }
       if(['rescatados','solicitudes','mis solicitudes'].includes(activePage)&&!document.getElementById('modalRoot')?.firstChild)cargarAdopciones();
     }
   }, 12000);
@@ -4728,14 +4760,44 @@ function obtenerTituloChat(c) {
   const n = c.lost_pets?.pet_name;
   return n ? `Aviso de ${n}` : (c.lost_pet_id ? 'Aviso de mascota perdida' : 'Aviso eliminado');
 }
-async function cargarConversaciones() {
+// Bandejas Patitas: priorizar mensajes recibidos pendientes y, a igualdad,
+// ordenar por la fecha del último mensaje, no por la creación del chat.
+// Las lecturas respetan el RLS de Supabase: no revelan conversaciones ajenas.
+async function ordenarBandejaMensajesPatitas(conversaciones, tabla, columnaHilo, pendientes) {
+  const resultado=[...(conversaciones||[])];
+  const ultimaActividad={};
+  // Lotes acotados para no lanzar una consulta masiva ni saturar Supabase.
+  for(let inicio=0;inicio<resultado.length;inicio+=12){
+    const lote=resultado.slice(inicio,inicio+12);
+    await Promise.all(lote.map(async c=>{
+      try{
+        const {data,error}=await supabaseClient.from(tabla)
+          .select('created_at').eq(columnaHilo,c.id)
+          .order('created_at',{ascending:false}).limit(1);
+        if(error)throw error;
+        ultimaActividad[c.id]=Date.parse(data?.[0]?.created_at||c.created_at)||0;
+      }catch(error){
+        console.warn('No se pudo consultar la última actividad del chat:',error);
+        ultimaActividad[c.id]=Date.parse(c.created_at)||0;
+      }
+    }));
+  }
+  return resultado.sort((a,b)=>{
+    const sinLeerA=(pendientes[a.id]||0)>0 ? 1 : 0;
+    const sinLeerB=(pendientes[b.id]||0)>0 ? 1 : 0;
+    return sinLeerB-sinLeerA ||
+      (ultimaActividad[b.id]||0)-(ultimaActividad[a.id]||0) ||
+      String(a.id).localeCompare(String(b.id));
+  });
+}
+async function cargarConversaciones(silencioso=false) {
   if (activePage !== 'mensajes' || modoMensajesPatitas !== 'mascotas') return;
   const versionConsultada=versionSesionPatitas, idConsultado=usuarioId;
   const destino = document.getElementById('chatView');
   if (!destino) return;
   conversacionActivaId = null;
   enfocarConversacionPatitas(false);
-  destino.innerHTML = '<div class="panel empty">Cargando conversaciones...</div>';
+  if(!silencioso)destino.innerHTML = '<div class="panel empty">Cargando conversaciones...</div>';
   try {
     if (!usuarioId) throw new Error('Debes iniciar sesión.');
     const { data, error } = await supabaseClient.from('conversations')
@@ -4746,13 +4808,16 @@ async function cargarConversaciones() {
     if (activePage !== 'mensajes' || conversacionActivaId || idConsultado!==usuarioId || versionConsultada!==versionSesionPatitas)return;
     await consultarNotificacionesChat();
     if (activePage !== 'mensajes' || conversacionActivaId || idConsultado!==usuarioId || versionConsultada!==versionSesionPatitas)return;
-    destino.innerHTML = data?.length
-      ? `<div class="chat-inbox">${data.map(c => `<button type="button" class="chat-contact" onclick="abrirConversacion('${escapeAttr(c.id)}')">
+    const ordenadas=await ordenarBandejaMensajesPatitas(data,'messages','conversation_id',noLeidosPorConversacion);
+    if(activePage!=='mensajes'||modoMensajesPatitas!=='mascotas'||conversacionActivaId||idConsultado!==usuarioId||versionConsultada!==versionSesionPatitas)return;
+    const htmlBandeja = ordenadas.length
+      ? `<div class="chat-inbox">${ordenadas.map(c => `<button type="button" class="chat-contact" onclick="abrirConversacion('${escapeAttr(c.id)}')">
            <span class="chat-contact-icon">💬</span><span class="chat-contact-body"><strong>${escapeHtml(obtenerTituloChat(c))}</strong>
            <small>${escapeHtml(obtenerParticipante(c))} · ${new Date(c.created_at).toLocaleDateString('es-PE')}</small></span><span class="chat-unread-badge ${noLeidosPorConversacion[c.id]?'':'hidden'}" data-chat-unread="${escapeAttr(c.id)}">${noLeidosPorConversacion[c.id] || ''}</span><span>›</span></button>`).join('')}</div>`
       : '<div class="panel empty">Todavía no tienes conversaciones. Para iniciar una, entra a Mascotas perdidas y pulsa «Contactar al dueño» en un aviso de otra persona.</div>';
+    if(destino.innerHTML!==htmlBandeja)destino.innerHTML=htmlBandeja;
   } catch (error) {
-    if (activePage === 'mensajes' && !conversacionActivaId)
+    if (!silencioso && activePage === 'mensajes' && !conversacionActivaId)
       destino.innerHTML = `<div class="panel">No se pudieron cargar las conversaciones: ${escapeHtml(error.message)}</div>`;
   }
 }
@@ -5038,7 +5103,10 @@ async function cargarConsultasNegocio(silencioso=false){
       .order('created_at',{ascending:false}).limit(100);
     if(error)throw error;
     if(activePage!=='mensajes'||modoMensajesPatitas!=='negocios'||consultaNegocioActivaId||document.getElementById('chatView')!==destino)return;
-    const html=(data||[]).length?`<div class="chat-inbox">${data.map(c=>`<button type="button" class="chat-contact" onclick="abrirConsultaNegocio('${escapeAttr(c.id)}')">
+    await consultarNotificacionesNegocio();
+    const ordenadas=await ordenarBandejaMensajesPatitas(data,'business_inquiry_messages','inquiry_id',noLeidosPorConsulta);
+    if(activePage!=='mensajes'||modoMensajesPatitas!=='negocios'||consultaNegocioActivaId||document.getElementById('chatView')!==destino)return;
+    const html=ordenadas.length?`<div class="chat-inbox">${ordenadas.map(c=>`<button type="button" class="chat-contact" onclick="abrirConsultaNegocio('${escapeAttr(c.id)}')">
       <span class="chat-contact-icon">🛍️</span><span class="chat-contact-body"><strong>${escapeHtml(c.listing_name)}</strong><small>${c.business_id===usuarioId?'Consulta de cliente':'Consulta al negocio'} · ${new Date(c.created_at).toLocaleDateString('es-PE')}</small></span><span class="chat-unread-badge hidden" data-business-unread="${escapeAttr(c.id)}"></span><span aria-hidden="true">›</span></button>`).join('')}</div>`
       :'<div class="panel empty">Todavía no tienes consultas comerciales. Para comenzar, visita Productos y pulsa «Consultar al negocio».</div>';
     if(destino.innerHTML!==html)destino.innerHTML=html;
