@@ -2615,10 +2615,27 @@ async function enviarSolicitudAdopcion(event,id){
  event.preventDefault();if(!usuarioId)return;
  const boton=event.submitter;if(boton)boton.disabled=true;
  try{
-  const {error}=await supabaseClient.from('adoption_requests').insert({adoption_id:id,applicant_id:usuarioId,message:document.getElementById('adoptionMessage').value.trim()||null});
-  if(error){if(error.code==='23505')throw Error('Ya enviaste una solicitud para esta mascota.');throw error;}
-  closeModal();toast('¡Solicitud enviada al albergue!');
- }catch(error){alert('No se pudo enviar la solicitud: '+error.message);}finally{if(boton)boton.disabled=false;}
+  // Una nueva oportunidad solamente después de un rechazo; máximo 2 intentos.
+  const {data:anteriores,error:errorConsulta}=await supabaseClient.from('adoption_requests')
+   .select('id,status').eq('adoption_id',id).eq('applicant_id',usuarioId)
+   .order('created_at',{ascending:false});
+  if(errorConsulta)throw errorConsulta;
+  const historial=anteriores||[];
+  if(historial.length>=2)throw Error('Ya utilizaste tus 2 oportunidades de solicitud para esta mascota. No puedes volver a solicitarla.');
+  if(historial.some(r=>r.status!=='rechazada'))throw Error('Ya tienes una solicitud pendiente o aprobada para esta mascota. Solo puedes volver a solicitarla si la anterior fue rechazada.');
+  const {error}=await supabaseClient.from('adoption_requests').insert({
+   adoption_id:id,applicant_id:usuarioId,
+   message:document.getElementById('adoptionMessage').value.trim()||null
+  });
+  if(error){
+   if(error.code==='23505')throw Error('La base de datos todavía impide solicitudes repetidas. Ejecuta primero el SQL de las dos oportunidades.');
+   if(error.code==='P0001')throw Error(error.message);
+   throw error;
+  }
+  closeModal();toast(historial.length?'¡Segunda y última solicitud enviada al albergue!':'¡Solicitud enviada al albergue!');
+  if(activePage==='mis solicitudes')await cargarAdopciones();
+ }catch(error){alert('No se pudo enviar la solicitud: '+error.message);}
+ finally{if(boton)boton.disabled=false;}
 }
 
 // Mensajes propios: eliminación reversible visualmente solo como marca, no como texto.
