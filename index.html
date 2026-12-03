@@ -1037,7 +1037,18 @@ a,button{-webkit-tap-highlight-color:transparent}}
 .patitas-mod-message{padding:14px;background:#fcfaf7;border:1px solid #dfd5cb;border-radius:12px;margin:10px 0}
 .patitas-mod-message-content{white-space:pre-wrap;overflow-wrap:anywhere;color:#303b48;font-size:14px;line-height:1.55;margin:10px 0}
 @media(max-width:540px){.patitas-message-report-backdrop{align-items:end;padding:0}.patitas-message-report-backdrop .modal{width:100%;max-height:90dvh;border-radius:21px 21px 0 0;padding:20px 17px calc(22px + env(safe-area-inset-bottom))}}
+
+/* Acciones por presión prolongada en celular; sin impedir el desplazamiento vertical. */
+.chat-bubble[data-patitas-message-id]{-webkit-touch-callout:none;touch-action:pan-y;}
+@media (pointer:coarse){.chat-bubble[data-patitas-message-id]{-webkit-user-select:none;user-select:none}}
+.chat-bubble[data-patitas-message-id].patitas-longpress-active{outline:2px solid #e8a45b;outline-offset:2px}
+.patitas-chat-action-menu{width:215px}
+.patitas-chat-action-menu .chat-action-delete-local{color:#68563c}
+.patitas-chat-action-menu .chat-action-delete{color:#a63f2c}
+.patitas-chat-action-menu .chat-action-flag{color:#a24636}
+@media(max-width:540px){.patitas-chat-action-menu{width:min(230px,calc(100vw - 16px))}}
 </style>
+<meta name="patitas-build" content="2026-12-02-menu-larga-presion"/>
 </head>
 <body class="patitas-booting">
 <div class="startup-screen" id="startupScreen" role="status" aria-live="polite" aria-label="Patitas está comprobando tu sesión">
@@ -2599,38 +2610,134 @@ function cerrarMenuAccionesMensajePatitas(devolverFoco=false){
 function botonAccionesMensajeChatPatitas(m,tipo,chatId){
  const mapa={mascotas:'mensaje_perdida',adopcion:'mensaje_adopcion',negocios:'mensaje_negocio'};
  if(!usuarioId||!mapa[tipo]||m.deleted_at||!uuidModeracionPatitas(m.id))return '';
- const mio=m.sender_id===usuarioId;
- const titulo=mio?'Eliminar mi mensaje':'Denunciar mensaje recibido';
- return `<button type="button" class="chat-message-more" aria-label="${titulo}: abrir opciones" title="Opciones del mensaje" aria-haspopup="menu" aria-expanded="false" onclick="alternarMenuAccionesMensajePatitas(event,this,'${tipo}','${escapeAttr(m.id)}','${escapeAttr(chatId)}',${mio})">⋮</button>`;
+ return `<button type="button" class="chat-message-more" aria-label="Abrir opciones del mensaje" title="Opciones del mensaje" aria-haspopup="menu" aria-expanded="false" onclick="alternarMenuAccionesMensajePatitas(event,this,'${tipo}','${escapeAttr(m.id)}','${escapeAttr(chatId)}',${m.sender_id===usuarioId})">⋮</button>`;
 }
-function alternarMenuAccionesMensajePatitas(event,boton,tipo,mensajeId,chatId,esMio){
- event.stopPropagation();
- if(!['mascotas','adopcion','negocios'].includes(tipo)||!uuidModeracionPatitas(mensajeId))return;
- if(botonMenuMensajePatitasActivo===boton){cerrarMenuAccionesMensajePatitas(true);return;}
+function atributosPresionMensajePatitas(m,tipo,chatId){
+ if(!usuarioId||m.deleted_at||!uuidModeracionPatitas(m.id))return '';
+ return ` data-patitas-message-id="${escapeAttr(m.id)}" data-patitas-chat-id="${escapeAttr(chatId)}" data-patitas-chat-tipo="${tipo}" data-patitas-own="${m.sender_id===usuarioId?'1':'0'}"`;
+}
+// Los mensajes ocultados solo desaparecen para la cuenta que hizo la operación.
+// La tabla y sus políticas RLS se instalan con el SQL adjunto.
+async function idsMensajesOcultosPatitas(tipo,mensajes){
+ const ids=mensajes.map(m=>m.id).filter(uuidModeracionPatitas);
+ if(!ids.length||!usuarioId)return new Set();
+ const {data,error}=await supabaseClient.from('patitas_hidden_messages')
+  .select('message_id').eq('message_type',tipo).in('message_id',ids);
+ if(error)throw new Error('No se pudo comprobar cuáles mensajes ocultaste. Instala el SQL de «Eliminar para mí» antes de usar esta versión. '+error.message);
+ return new Set((data||[]).map(x=>x.message_id));
+}
+function chatSigueAbiertoAccionesPatitas(tipo,chatId){
+ return tipo==='mascotas'
+  ? activePage==='mensajes'&&modoMensajesPatitas==='mascotas'&&conversacionActivaId===chatId
+  : tipo==='negocios'
+    ? activePage==='mensajes'&&modoMensajesPatitas==='negocios'&&consultaNegocioActivaId===chatId
+    : chatAdopcionActivo?.id===chatId;
+}
+async function ocultarMensajeParaMiPatitas(tipo,mensajeId,chatId){
+ if(!usuarioId||!['mascotas','negocios','adopcion'].includes(tipo)||!uuidModeracionPatitas(mensajeId)||!chatSigueAbiertoAccionesPatitas(tipo,chatId))return;
+ if(!confirm('¿Eliminar este mensaje solo para ti?\n\nLa otra persona seguirá viendo el mensaje. Esta acción no se puede deshacer.'))return;
+ const cuenta=usuarioId,sesion=versionSesionPatitas;
+ try{
+  const {error}=await supabaseClient.from('patitas_hidden_messages')
+   .insert({user_id:cuenta,message_type:tipo,message_id:mensajeId});
+  if(error&&error.code!=='23505')throw error;
+  if(cuenta!==usuarioId||sesion!==versionSesionPatitas||!chatSigueAbiertoAccionesPatitas(tipo,chatId))return;
+  if(tipo==='mascotas')await cargarMensajes();
+  else if(tipo==='negocios')await cargarMensajesNegocio();
+  else await cargarChatAdopcion();
+  toast('Mensaje eliminado solo para ti.');
+ }catch(error){
+  if(cuenta===usuarioId&&sesion===versionSesionPatitas)alert('No se pudo ocultar este mensaje: '+error.message);
+ }
+}
+async function copiarTextoMensajePatitas(texto){
+ if(!texto)return;
+ try{
+  if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(texto);
+  else{
+   const campo=document.createElement('textarea');campo.value=texto;
+   campo.style.cssText='position:fixed;top:-9999px;left:-9999px';document.body.appendChild(campo);
+   campo.select();
+   try{if(!document.execCommand('copy'))throw Error('No se pudo copiar.');}finally{campo.remove();}
+  }
+  toast('Mensaje copiado.');
+ }catch(error){alert('No se pudo copiar el mensaje: '+error.message);}
+}
+function mostrarMenuAccionesMensajePatitas(boton,tipo,mensajeId,chatId,esMio){
+ if(!boton||!boton.isConnected||!usuarioId||!['mascotas','adopcion','negocios'].includes(tipo)||!uuidModeracionPatitas(mensajeId))return;
  cerrarMenuAccionesMensajePatitas();
+ const burbuja=boton.closest('.chat-bubble');
+ const contenido=burbuja?.querySelector('p')?.textContent||'';
  const menu=document.createElement('div');
- menu.id='patitasChatActionMenu';
- menu.className='patitas-chat-action-menu';
- menu.setAttribute('role','menu');
- menu.setAttribute('aria-label','Acciones del mensaje');
- const accion=document.createElement('button');
- accion.type='button';accion.setAttribute('role','menuitem');
- if(esMio){accion.className='chat-action-delete';accion.textContent='🗑 Eliminar para todos';}
- else accion.textContent='⚑ Denunciar mensaje';
- accion.addEventListener('click',()=>{
-  cerrarMenuAccionesMensajePatitas();
-  if(esMio)eliminarMensajePropioPatitas(tipo,mensajeId,chatId);
-  else abrirDenunciaMensajePatitas({mascotas:'mensaje_perdida',adopcion:'mensaje_adopcion',negocios:'mensaje_negocio'}[tipo],mensajeId);
- });
- menu.appendChild(accion);document.body.appendChild(menu);
- botonMenuMensajePatitasActivo=boton;boton.setAttribute('aria-expanded','true');
+ menu.id='patitasChatActionMenu';menu.className='patitas-chat-action-menu';
+ menu.setAttribute('role','menu');menu.setAttribute('aria-label','Acciones del mensaje');
+ function agregarAccion(texto,clase,callback){
+  const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');
+  b.className=clase;b.textContent=texto;
+  b.addEventListener('click',e=>{e.stopPropagation();cerrarMenuAccionesMensajePatitas();callback();});
+  menu.appendChild(b);
+ }
+ agregarAccion('📋 Copiar texto','',()=>copiarTextoMensajePatitas(contenido));
+ agregarAccion('🗑 Eliminar para mí','chat-action-delete-local',()=>ocultarMensajeParaMiPatitas(tipo,mensajeId,chatId));
+ if(esMio)agregarAccion('🗑 Eliminar para todos','chat-action-delete',()=>eliminarMensajePropioPatitas(tipo,mensajeId,chatId));
+ else agregarAccion('⚑ Denunciar mensaje','chat-action-flag',()=>abrirDenunciaMensajePatitas({mascotas:'mensaje_perdida',adopcion:'mensaje_adopcion',negocios:'mensaje_negocio'}[tipo],mensajeId));
+ document.body.appendChild(menu);botonMenuMensajePatitasActivo=boton;boton.setAttribute('aria-expanded','true');
  const r=boton.getBoundingClientRect(),ancho=menu.offsetWidth,alto=menu.offsetHeight;
  const izquierda=Math.max(8,Math.min(r.right-ancho,window.innerWidth-ancho-8));
  let arriba=r.bottom+5;
  if(arriba+alto>window.innerHeight-9)arriba=r.top-alto-5;
  menu.style.left=izquierda+'px';menu.style.top=Math.max(8,arriba)+'px';
- accion.focus();
+ menu.querySelector('button')?.focus({preventScroll:true});
 }
+function alternarMenuAccionesMensajePatitas(event,boton,tipo,mensajeId,chatId,esMio){
+ event.stopPropagation();
+ if(botonMenuMensajePatitasActivo===boton){cerrarMenuAccionesMensajePatitas(true);return;}
+ mostrarMenuAccionesMensajePatitas(boton,tipo,mensajeId,chatId,esMio);
+}
+// Un único detector delegado funciona en chats que se vuelven a renderizar
+// por polling. Se cancela si el usuario empieza a desplazar la conversación.
+let presionMensajePatitas=null, ultimaPresionPatitas=0;
+function cancelarPresionMensajePatitas(){
+ const p=presionMensajePatitas;
+ if(p){clearTimeout(p.temporizador);p.burbuja?.classList.remove('patitas-longpress-active');}
+ presionMensajePatitas=null;
+}
+function abrirMenuDesdeBurbujaPatitas(burbuja){
+ const boton=burbuja?.querySelector('.chat-message-more');
+ if(!boton)return;
+ ultimaPresionPatitas=Date.now();
+ mostrarMenuAccionesMensajePatitas(boton,burbuja.dataset.patitasChatTipo,
+  burbuja.dataset.patitasMessageId,burbuja.dataset.patitasChatId,
+  burbuja.dataset.patitasOwn==='1');
+ if(navigator.vibrate)navigator.vibrate(12);
+}
+document.addEventListener('pointerdown',e=>{
+ if(e.pointerType!=='touch'&&e.pointerType!=='pen')return;
+ if(e.target.closest('button,a,input,textarea,select'))return;
+ const burbuja=e.target.closest('.chat-bubble[data-patitas-message-id]');
+ if(!burbuja)return;
+ cancelarPresionMensajePatitas();
+ const p={pointerId:e.pointerId,x:e.clientX,y:e.clientY,burbuja,temporizador:null};
+ p.temporizador=setTimeout(()=>{
+  if(presionMensajePatitas!==p||!burbuja.isConnected)return;
+  burbuja.classList.add('patitas-longpress-active');
+  abrirMenuDesdeBurbujaPatitas(burbuja);
+ },550);
+ presionMensajePatitas=p;
+},{passive:true});
+document.addEventListener('pointermove',e=>{
+ const p=presionMensajePatitas;
+ if(p&&e.pointerId===p.pointerId&&Math.hypot(e.clientX-p.x,e.clientY-p.y)>11)cancelarPresionMensajePatitas();
+},{passive:true});
+document.addEventListener('pointerup',e=>{if(presionMensajePatitas?.pointerId===e.pointerId)cancelarPresionMensajePatitas();});
+document.addEventListener('pointercancel',()=>cancelarPresionMensajePatitas());
+document.addEventListener('contextmenu',e=>{
+ const burbuja=e.target.closest('.chat-bubble[data-patitas-message-id]');
+ if(!burbuja||e.target.closest('.chat-message-more'))return;
+ e.preventDefault();cancelarPresionMensajePatitas();
+ // El menú nativo de Android puede aparecer justo después del temporizador.
+ if(Date.now()-ultimaPresionPatitas>900)abrirMenuDesdeBurbujaPatitas(burbuja);
+});
 document.addEventListener('click',e=>{
  const menu=document.getElementById('patitasChatActionMenu');
  if(menu&&!menu.contains(e.target)&&!e.target.closest('.chat-message-more'))cerrarMenuAccionesMensajePatitas();
@@ -2641,6 +2748,7 @@ document.addEventListener('keydown',e=>{
  }
 },true);
 document.addEventListener('scroll',e=>{
+ cancelarPresionMensajePatitas();
  if(document.getElementById('patitasChatActionMenu'))cerrarMenuAccionesMensajePatitas();
 },true);
 window.addEventListener('resize',()=>cerrarMenuAccionesMensajePatitas());
@@ -2781,7 +2889,7 @@ async function abrirChatAdopcion(id){
         <div class="pet-chat-reference-card" id="adoptionChatPetCard" aria-live="polite"><span class="pet-chat-ref-label">Cargando datos de la mascota…</span></div>
         <div class="chat-shell"><div class="chat-messages" id="adoptionChatMessages" role="log" aria-label="Mensajes de adopción" aria-live="polite">Cargando mensajes...</div>
         ${puedeEnviar?`<form class="chat-compose" onsubmit="enviarChatAdopcion(event)"><textarea id="adoptionChatTexto" rows="2" maxlength="2000" required enterkeyhint="send" onkeydown="manejarEnterChat(event)" placeholder="Escribe un mensaje..."></textarea><button type="submit" class="btn">Enviar</button></form>`:'<p class="chat-hint">Este chat está cerrado para nuevos mensajes. Puedes consultar su historial.</p>'}
-        </div><p class="chat-hint">Enter para enviar · Shift + Enter para salto de línea.</p>
+        </div><p class="chat-hint">Mantén presionado un mensaje (o toca ⋮) para ver sus opciones. Enter para enviar · Shift + Enter para salto de línea.</p>
         <p class="adoption-chat-error hidden" role="alert" id="adoptionChatError"></p>
       </div></div>`;
     cargarFichaChatAdopcionPatitas(r,p);
@@ -2815,8 +2923,11 @@ async function cargarChatAdopcion(silencioso=false,conservarPosicion=false){
     const alturaAntes=destino.scrollHeight,scrollAntes=destino.scrollTop;
     const hayAntiguos=(data||[]).length>limiteMensajesAdopcion;
     const mensajes=(data||[]).slice(0,limiteMensajesAdopcion).reverse();
+    const ocultos=await idsMensajesOcultosPatitas('adopcion',mensajes);
+    if(chatAdopcionActivo?.id!==id||cuenta!==usuarioId||sesion!==versionSesionPatitas||document.getElementById('adoptionChatMessages')!==destino)return;
+    const visibles=mensajes.filter(m=>!ocultos.has(m.id));
     const html=(hayAntiguos?'<div class="chat-hint"><button type="button" class="btn light small" onclick="cargarAnterioresChatAdopcion()">↑ Cargar 50 mensajes anteriores</button></div>':'')+
-      (mensajes.length?mensajes.map(m=>`<div class="chat-bubble ${m.sender_id===cuenta?'mine':''}">${cuerpoMensajeChatPatitas(m)}<div class="chat-message-meta"><small>${new Date(m.created_at).toLocaleString('es-PE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${m.sender_id===cuenta&&!m.deleted_at?` · ${m.read_at?'Leído ✓✓':'Enviado ✓'}`:''}</small>${botonAccionesMensajeChatPatitas(m,'adopcion',id)}</div></div>`).join(''):'<div class="empty">Todavía no hay mensajes. Inicia la conversación para coordinar la adopción.</div>');
+      (visibles.length?visibles.map(m=>`<div class="chat-bubble ${m.sender_id===cuenta?'mine':''}"${atributosPresionMensajePatitas(m,'adopcion',id)}>${cuerpoMensajeChatPatitas(m)}<div class="chat-message-meta"><small>${new Date(m.created_at).toLocaleString('es-PE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${m.sender_id===cuenta&&!m.deleted_at?` · ${m.read_at?'Leído ✓✓':'Enviado ✓'}`:''}</small>${botonAccionesMensajeChatPatitas(m,'adopcion',id)}</div></div>`).join(''):'<div class="empty">Todavía no hay mensajes. Inicia la conversación para coordinar la adopción.</div>');
     if(destino.innerHTML!==html){
       cerrarMenuAccionesMensajePatitas();
       destino.innerHTML=html;
@@ -4738,7 +4849,7 @@ async function abrirConversacion(conversacionId) {
       <form class="chat-compose" onsubmit="enviarMensaje(event)">
       <textarea id="chatTexto" maxlength="2000" rows="2" enterkeyhint="send" required onkeydown="manejarEnterChat(event)" placeholder="Escribe tu mensaje..."></textarea>
       <button class="btn" type="submit">Enviar</button></form>
-      <p class="chat-hint">Enter para enviar · Shift + Enter para salto de línea. Por tu seguridad, evita compartir datos personales hasta verificar con quién conversas.</p></section>`;
+      <p class="chat-hint">Mantén presionado un mensaje (o toca ⋮) para ver sus opciones. Enter para enviar · Shift + Enter para salto de línea. Por tu seguridad, evita compartir datos personales hasta verificar con quién conversas.</p></section>`;
     enfocarConversacionPatitas(true);
     cargarFichaChatPerdidasPatitas(c);
     await cargarMensajes();
@@ -4772,13 +4883,16 @@ async function cargarMensajes(silencioso = false, conservarPosicion = false) {
     const todos = data || [];
     const hayAnteriores = todos.length > cantidad;
     const recientes = todos.slice(0, cantidad).reverse();
+    const ocultos=await idsMensajesOcultosPatitas('mascotas',recientes);
+    if (conversacionActivaId !== id || activePage !== 'mensajes' || modoMensajesPatitas !== 'mascotas' || document.getElementById('chatMessages') !== destino || sesion !== versionSesionPatitas || cuenta !== usuarioId || solicitud !== solicitudMensajesMascotasPatitas) return false;
+    const visibles=recientes.filter(m=>!ocultos.has(m.id));
     const botonAnterior = hayAnteriores
       ? '<div class="chat-hint"><button type="button" class="btn light small" onclick="cargarMensajesAnterioresMascotas()">↑ Cargar 50 mensajes anteriores</button></div>'
       : '';
-    const nuevo = recientes.length
-      ? botonAnterior + recientes.map(m => `<div class="chat-bubble ${m.sender_id===usuarioId?'mine':''}">${cuerpoMensajeChatPatitas(m)}
+    const nuevo = botonAnterior + (visibles.length
+      ? visibles.map(m => `<div class="chat-bubble ${m.sender_id===usuarioId?'mine':''}"${atributosPresionMensajePatitas(m,'mascotas',id)}>${cuerpoMensajeChatPatitas(m)}
       <div class="chat-message-meta"><small>${new Date(m.created_at).toLocaleString('es-PE', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${m.sender_id===usuarioId&&!m.deleted_at?` · <span class="chat-message-status">${m.read_at?'Leído ✓✓':'Enviado ✓'}</span>`:''}</small>${botonAccionesMensajeChatPatitas(m,'mascotas',id)}</div></div>`).join('')
-      : '<div class="empty">Todavía no hay mensajes. ¡Escribe el primero!</div>';
+      : '<div class="empty">No hay mensajes visibles en esta página.</div>');
     if (destino.innerHTML !== nuevo) {
       cerrarMenuAccionesMensajePatitas();
       destino.innerHTML = nuevo;
@@ -5004,7 +5118,7 @@ async function abrirConsultaNegocio(id){
        <form class="chat-compose" onsubmit="enviarMensajeNegocio(event)">
          <textarea id="businessChatTexto" maxlength="1500" rows="2" enterkeyhint="send" required onkeydown="manejarEnterChat(event)" placeholder="Escribe tu consulta sobre el producto o servicio..."></textarea>
          <button type="submit" class="btn">Enviar</button>
-       </form><p class="chat-hint">Enter para enviar · Shift + Enter para salto de línea.</p></section>`;
+       </form><p class="chat-hint">Mantén presionado un mensaje (o toca ⋮) para ver sus opciones. Enter para enviar · Shift + Enter para salto de línea.</p></section>`;
     enfocarConversacionPatitas(true);
     cargarFichaConsultaNegocio(c);
     await cargarMensajesNegocio();
@@ -5039,11 +5153,14 @@ async function cargarMensajesNegocio(silencioso=false, conservarPosicion=false){
     const altoAnterior=destino.scrollHeight,scrollAnterior=destino.scrollTop;
     const todos=data||[], hayAnteriores=todos.length>cantidad;
     const recientes=todos.slice(0,cantidad).reverse();
+    const ocultos=await idsMensajesOcultosPatitas('negocios',recientes);
+    if(consultaNegocioActivaId!==id||document.getElementById('businessChatMessages')!==destino||activePage!=='mensajes'||modoMensajesPatitas!=='negocios'||sesion!==versionSesionPatitas||cuenta!==usuarioId||solicitud!==solicitudMensajesNegocioPatitas)return false;
+    const visibles=recientes.filter(m=>!ocultos.has(m.id));
     const botonAnterior=hayAnteriores
       ? '<div class="chat-hint"><button type="button" class="btn light small" onclick="cargarMensajesAnterioresNegocio()">↑ Cargar 50 mensajes anteriores</button></div>'
       : '';
-    const html=recientes.length?botonAnterior+recientes.map(m=>`<div class="chat-bubble ${m.sender_id===usuarioId?'mine':''}">${cuerpoMensajeChatPatitas(m)}<div class="chat-message-meta"><small>${m.sender_id===usuarioId?'Tú · ':'Negocio/cliente · '}${new Date(m.created_at).toLocaleString('es-PE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small>${botonAccionesMensajeChatPatitas(m,'negocios',id)}</div></div>`).join('')
-      :'<div class="empty">Todavía no hay mensajes. ¡Escribe tu primera consulta!</div>';
+    const html=botonAnterior+(visibles.length?visibles.map(m=>`<div class="chat-bubble ${m.sender_id===usuarioId?'mine':''}"${atributosPresionMensajePatitas(m,'negocios',id)}>${cuerpoMensajeChatPatitas(m)}<div class="chat-message-meta"><small>${m.sender_id===usuarioId?'Tú · ':'Negocio/cliente · '}${new Date(m.created_at).toLocaleString('es-PE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small>${botonAccionesMensajeChatPatitas(m,'negocios',id)}</div></div>`).join('')
+      :'<div class="empty">No hay mensajes visibles en esta página.</div>');
     if(destino.innerHTML!==html){
       cerrarMenuAccionesMensajePatitas();
       destino.innerHTML=html;
